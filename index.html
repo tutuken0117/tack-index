@@ -152,7 +152,6 @@ dialog textarea{width:100%;height:220px}
     <div class="row">書体
       <select id="font">
         <option value="gothic">ゴシック</option>
-        <option value="msp">ＭＳ Ｐゴシック</option>
         <option value="mincho">明朝</option>
         <option value="maru">丸ゴシック</option>
         <option value="ud">UD 教科書体</option>
@@ -327,7 +326,6 @@ const PRESETS = [
 ];
 const DIM_KEYS = ['sheetW','sheetH','cols','rows','labelW','labelH','marginL','marginT','pitchX','pitchY','fold','textH','textGap'];
 const FONTS = {
-  msp:"'MS PGothic','ＭＳ Ｐゴシック','MS Gothic','ＭＳ ゴシック','Hiragino Sans',sans-serif",
   gothic:"'Yu Gothic','游ゴシック',YuGothic,'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP',Meiryo,sans-serif",
   mincho:"'Yu Mincho','游明朝',YuMincho,'Hiragino Mincho ProN','MS Mincho','Noto Serif JP',serif",
   maru:"'HG丸ｺﾞｼｯｸM-PRO','HGMaruGothicMPRO','Hiragino Maru Gothic ProN','BIZ UDPGothic','Yu Gothic',sans-serif",
@@ -378,6 +376,7 @@ function merge(d,s){
   o.style = Object.assign({}, d.style, s.style||{});
   // ＭＳ Ｐゴシックを最初の書体にしていた版から、前の書体（ゴシック・太字）に戻す
   if(!s.fontReset){ if(o.style.font==='msp'){ o.style.font='gothic'; o.style.bold=true; } o.fontReset = true; }
+  if(!FONTS[o.style.font]) o.style.font = 'gothic';
   if(!Array.isArray(o.labels)) o.labels = [];
   if(!Array.isArray(o.custom)) o.custom = [];
   return o;
