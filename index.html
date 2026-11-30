@@ -296,13 +296,13 @@ dialog textarea{width:100%;height:220px}
 <dialog id="dlgHelp">
   <h3>使い方</h3>
   <ol style="line-height:1.8;padding-left:22px;margin:0">
-    <li><b>品番をえらぶ</b>：袋に書いてある品番（例 タ-PC21、タ-21）と同じものをクリック。色ちがいも大きさが同じなら同じものでOK。</li>
+    <li><b>品番をえらぶ</b>：袋に書いてある品番（例 タ-PC21、タ-22）と同じものをクリック。色ちがいも大きさが同じなら同じものでOK。</li>
     <li><b>文字を入れる</b>：1枚ずつ打つか、「まとめて入力」に Excel などから貼り付け。</li>
     <li><b>見た目</b>：ふつうは「自動」のままで、ラベルに入るいちばん大きい字になります。</li>
     <li><b>はじめての品番は、テスト印刷</b>：普通の紙に枠だけ印刷し、本物のシートに重ねてずれを確かめます。ずれていたら「ずれ補正」に mm で入れます（一度合わせれば覚えています）。枠そのものの大きさや間隔が違うときは「寸法を確かめる・直す」で直します。</li>
     <li><b>印刷する</b>：印刷の画面で倍率 100%・余白なし・ヘッダー/フッターなし。</li>
   </ol>
-  <p class="hint">パソプリ（タ-PC20〜23）ははがきサイズなので、そのままプリンタに入れて印刷します。手書き用のシート（タ-20〜23）は、「印刷する紙」ではがき・L判・A4 などをえらび、その紙に貼って印刷します。テスト印刷に出る「ここにシートを貼る」の点線の枠に合わせて、シートをはがれにくいテープで留めてから印刷してください。シートをそのままプリンタに入れることもできます（「シートと同じ大きさ」）。</p>
+  <p class="hint">パソプリ（タ-PC20・21・23）ははがきサイズなので、そのままプリンタに入れて印刷します。手書き用のシート（タ-20・22・23）は、「印刷する紙」ではがき・L判・A4 などをえらび、その紙に貼って印刷します。テスト印刷に出る「ここにシートを貼る」の点線の枠に合わせて、シートをはがれにくいテープで留めてから印刷してください。シートをそのままプリンタに入れることもできます（「シートと同じ大きさ」）。</p>
   <p class="hint">EPSON EP-703A での設定は、④の「プリンタの設定のしかた」を見てください。</p>
   <p class="hint">入れた文字や設定はこのパソコンに自動で残ります。別の名前で取っておきたいときは右上の「保存」、また使うときは「開く」。</p>
   <p class="warn">最初に入っている寸法はおおよその値です。品番によって実物と少しちがうことがあるので、初めて使うときは必ずテスト印刷で確かめてください。</p>
@@ -313,16 +313,14 @@ dialog textarea{width:100%;height:220px}
 'use strict';
 /* ============ 品番（寸法は目安。実物で測って直せる） ============ */
 const PRESETS = [
-  // パソプリ（はがきサイズのシート）。PC20・21・23 はお客様の作図（A's図CAD）から、PC22 は目安
+  // パソプリ（はがきサイズのシート）。お客様の作図（A's図CAD）から
   {id:'ta-pc20', group:'pc', name:'タ-PC20', size:'小 18×25mm', count:'16片', sheetW:100, sheetH:148, cols:4, rows:4, labelW:18, labelH:25, marginL:6.5, marginT:17.9, pitchX:23, pitchY:29.07, fold:'h', textH:7.2, textGap:1.4, src:'draw'},
   {id:'ta-pc21', group:'pc', name:'タ-PC21', size:'中 23×29mm', count:'12片', sheetW:100, sheetH:148, cols:3, rows:4, labelW:23, labelH:29, marginL:10.5, marginT:7, pitchX:28, pitchY:32, fold:'h', textH:8.5, textGap:1.5, src:'draw'},
-  {id:'ta-pc22', group:'pc', name:'タ-PC22', size:'大 27×34mm', count:'9片', sheetW:100, sheetH:148, cols:3, rows:3, labelW:27, labelH:34, marginL:4.5, marginT:18, pitchX:32, pitchY:39, fold:'h', textH:10, textGap:1.5},
   {id:'ta-pc23', group:'pc', name:'タ-PC23', size:'特大 42×34mm', count:'6片', sheetW:100, sheetH:148, cols:2, rows:3, labelW:42, labelH:34, marginL:5, marginT:18, pitchX:48, pitchY:39, fold:'h', textH:10, textGap:1.5, src:'draw'},
-  // 手書き用（シートの大きさは目安。ものさしで測って直す）
-  {id:'ta-20', group:'hand', name:'タ-20', size:'小 18×25mm', count:'16片', sheetW:95, sheetH:121, cols:4, rows:4, labelW:18, labelH:25, marginL:4, marginT:4, pitchX:23, pitchY:29.07, fold:'h', textH:7.2, textGap:1.4},
-  {id:'ta-21', group:'hand', name:'タ-21', size:'中 23×29mm', count:'12片', sheetW:87, sheetH:133, cols:3, rows:4, labelW:23, labelH:29, marginL:4, marginT:4, pitchX:28, pitchY:32, fold:'h', textH:8.5, textGap:1.5},
-  {id:'ta-22', group:'hand', name:'タ-22', size:'大 27×34mm', count:'9片', sheetW:99, sheetH:120, cols:3, rows:3, labelW:27, labelH:34, marginL:4, marginT:4, pitchX:32, pitchY:39, fold:'h', textH:10, textGap:1.5},
-  {id:'ta-23', group:'hand', name:'タ-23', size:'特大 42×34mm', count:'6片', sheetW:98, sheetH:120, cols:2, rows:3, labelW:42, labelH:34, marginL:4, marginT:4, pitchX:48, pitchY:39, fold:'h', textH:10, textGap:1.5},
+  // 手書き用（お客様が実物を測った値）。シートが小さいので、はがきに貼って印刷する
+  {id:'ta-20', group:'hand', name:'タ-20', size:'小 18×25mm', count:'16片', sheetW:80, sheetH:110, cols:4, rows:4, labelW:18, labelH:25, marginL:1, marginT:2, pitchX:20, pitchY:27, fold:'h', textH:7.2, textGap:1.4, src:'measured'},
+  {id:'ta-22', group:'hand', name:'タ-22', size:'大 27×34mm', count:'9片', sheetW:88, sheetH:110, cols:3, rows:3, labelW:27, labelH:34, marginL:1, marginT:2, pitchX:29, pitchY:36, fold:'h', textH:10, textGap:1.5, src:'measured'},
+  {id:'ta-23', group:'hand', name:'タ-23', size:'特大 42×34mm', count:'6片', sheetW:88, sheetH:110, cols:2, rows:3, labelW:42, labelH:34, marginL:1, marginT:2, pitchX:44, pitchY:36, fold:'h', textH:10, textGap:1.5, src:'measured'},
 ];
 const DIM_KEYS = ['sheetW','sheetH','cols','rows','labelW','labelH','marginL','marginT','pitchX','pitchY','fold','textH','textGap'];
 const FONTS = {
@@ -674,6 +672,7 @@ function renderPresets(){
     p.group==='hand' ? '手書き用のシートは小さいので、はがきなどの紙に貼って印刷します。色ちがい・2倍入りも大きさが同じならこれでOK。' : '') +
     (edited ? ' <span style="color:var(--ok)">（寸法を直した値を使っています）</span>' :
      p.src==='draw' ? ' <span style="color:var(--ok)">ラベルの位置は、今まで使っていた図面（A\'s図CAD）から取りました。</span>' :
+     p.src==='measured' ? ' <span style="color:var(--ok)">寸法は実物のシートを測った値です。</span>' :
      p.group==='hand' ? ' <span class="warn">シートの大きさと1枚目までの長さは目安です。ものさしで測って「寸法を確かめる・直す」に入れてください。</span>' :
      p.group!=='custom' ? ' <span class="warn">寸法は目安です。初めはテスト印刷で確かめてください。</span>' : '');
   $('btnDelPreset').hidden = (p.group||'custom')!=='custom';
