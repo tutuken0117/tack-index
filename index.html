@@ -151,8 +151,8 @@ dialog textarea{width:100%;height:220px}
     <h2><span class="no">3</span>文字の見た目</h2>
     <div class="row">書体
       <select id="font">
+        <option value="gothic">ゴシック</option>
         <option value="msp">ＭＳ Ｐゴシック</option>
-        <option value="gothic">游ゴシック</option>
         <option value="mincho">明朝</option>
         <option value="maru">丸ゴシック</option>
         <option value="ud">UD 教科書体</option>
@@ -351,13 +351,14 @@ const STORE = 'tackindex.v1';
 
 /* ============ 状態 ============ */
 const DEFAULT_STATE = () => ({
+  fontReset:true,
   presetId:'ta-pc21',
   dimsEdits:{},      // 品番ごとに直した寸法
   adjust:{},         // 品番ごとのずれ補正 {dx,dy,sx,sy}
   paper:{},          // 品番ごとの印刷のしかた {mode,carrierX,carrierY}
   custom:[],         // 自分の品番
   labels:[{front:'安全管理',back:''},{front:'使用材料',back:''},{front:'出来形管理',back:''}],
-  style:{font:'msp', bold:false, color:'#000000', sizeMode:'auto', sizePt:12, dir:'v', align:'center',
+  style:{font:'gothic', bold:true, color:'#000000', sizeMode:'auto', sizePt:12, dir:'v', align:'center',
          compress:true, pad:1.5, vside:'r', backSame:true, backBlank:false, backFlip:true, swap:false},
   start:0, copies:1, zoom:1, showAll:false,
 });
@@ -375,6 +376,8 @@ function load(){
 function merge(d,s){
   const o = Object.assign({}, d, s);
   o.style = Object.assign({}, d.style, s.style||{});
+  // ＭＳ Ｐゴシックを最初の書体にしていた版から、前の書体（ゴシック・太字）に戻す
+  if(!s.fontReset){ if(o.style.font==='msp'){ o.style.font='gothic'; o.style.bold=true; } o.fontReset = true; }
   if(!Array.isArray(o.labels)) o.labels = [];
   if(!Array.isArray(o.custom)) o.custom = [];
   return o;
