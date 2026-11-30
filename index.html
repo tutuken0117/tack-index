@@ -93,6 +93,10 @@ dialog textarea{width:100%;height:220px}
 #toast.on{opacity:.95}
 .measure svg text{font-size:3px}
 #printArea{display:none}
+.tip{font-size:12.5px;color:var(--accent);margin:-2px 0 2px}
+#pop{position:fixed;z-index:8;background:#fff;border:2px solid #e8590c;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:8px 10px;width:280px}
+#pop input:not([type=checkbox]){width:100%;font-size:16px;padding:6px 8px;margin:3px 0}
+.pophead{display:flex;justify-content:space-between;align-items:center;font-size:14px}
 @media (max-width:860px){main{display:block;height:auto}#side{width:auto}#view{min-height:60vh}}
 @media print{
   html,body{background:#fff;height:auto}
@@ -146,13 +150,17 @@ dialog textarea{width:100%;height:220px}
   </section>
 
   <section class="step">
-    <h2><span class="no">2</span>文字 <span class="count" id="labelCount"></span><span class="count" id="textHint"></span></h2>
-    <textarea id="labelText" spellcheck="false" placeholder="1行に1枚ずつ。Excel から貼り付けてもOK&#10;安全管理&#10;使用材料&#10;出来形管理"></textarea>
+    <h2><span class="no">2</span>文字 <span class="count" id="labelCount"></span></h2>
+    <div class="tip">右のラベルを押すと打てます（Enter で次へ）</div>
     <div class="row">
       <button class="small" id="btnSeq">連番を作る</button>
       <button class="small danger" id="btnClear">全部消す</button>
       <span id="backBox">裏の文字 <select id="backMode"><option value="same">表と同じ</option><option value="blank">なし</option><option value="diff">別の文字</option></select></span>
     </div>
+    <details id="bulkBox"><summary>まとめて入力・貼り付け</summary>
+      <div class="hint">1行に1枚。空の行はそのラベルを空けます。<span id="textHint"></span></div>
+      <textarea id="labelText" spellcheck="false" placeholder="Excel から貼り付けてもOK&#10;安全管理&#10;使用材料&#10;出来形管理"></textarea>
+    </details>
   </section>
 
   <section class="step">
@@ -206,7 +214,7 @@ dialog textarea{width:100%;height:220px}
       <div class="warn" id="paperWarn"></div>
     </div>
     <div class="row">部数 <input type="number" id="copies" min="1" max="99"> 組
-      <details id="startBox" class="inline"><summary id="startSum"></summary><div class="hint">印刷を始める場所（灰色は使用済み）</div><div id="startGrid" class="startgrid"></div></details>
+      <details id="startBox" class="inline"><summary id="startSum"></summary><div class="hint">もう使った場所を押して灰色にすると、そこはとばします（プレビューのラベルからも切りかえられます）</div><div id="startGrid" class="startgrid"></div> <button class="small" id="btnUsedClear">全部空きに戻す</button></details>
     </div>
     <div class="row">
       <button id="btnTest">テスト印刷</button>
@@ -244,6 +252,17 @@ dialog textarea{width:100%;height:220px}
 </div>
 </main>
 
+<div id="pop" hidden>
+  <div class="pophead"><b id="popTitle"></b><button class="small" id="popClose" title="閉じる（Esc）">✕</button></div>
+  <input id="popFront" autocomplete="off" placeholder="文字（／で改行）">
+  <input id="popBack" autocomplete="off" placeholder="裏の文字（空なら空白）">
+  <div class="row">
+    <button class="small" id="popPrev">← 前</button><button class="small" id="popNext">次 →</button>
+    <button class="small danger" id="popDel">空ける</button>
+    <label class="chk" id="popUsedBox"><input type="checkbox" id="popUsed">使用済み</label>
+  </div>
+  <div class="hint">Enter で次へ・Shift+Enter で前へ・Esc で閉じる</div>
+</div>
 <div id="printArea"></div>
 <div id="toast"></div>
 
@@ -276,8 +295,9 @@ dialog textarea{width:100%;height:220px}
   <h3>使い方</h3>
   <ol style="line-height:1.8;padding-left:22px;margin:0">
     <li><b>品番</b>：袋の品番（タ-PC21、タ-22 など）と同じものを押す。色ちがいも同じ。</li>
-    <li><b>文字</b>：1行に1枚ずつ打つか、Excel から貼り付け。番号だけなら「連番を作る」。</li>
+    <li><b>文字</b>：右のラベルを押すと、その場で打てます（Enter で次のラベル）。Excel から貼るときは「まとめて入力・貼り付け」、番号だけなら「連番を作る」。</li>
     <li><b>見た目</b>：縦書き／横書きをえらぶ。字の大きさはふつう「自動」のまま。</li>
+    <li><b>使いかけのシート</b>：使った場所は「使いかけのシート」かラベルを押して「使用済み」にすると、とばして印刷します。</li>
     <li><b>印刷</b>：はじめての品番は「テスト印刷」で普通の紙に枠だけ出し、シートに重ねて確かめる。ずれていたら「ずれを直す」に mm で入れる（一度合わせれば覚えています）。</li>
     <li>印刷画面では、用紙サイズをアプリに出ているものにし、倍率 100%・余白なしにする。</li>
   </ol>
@@ -333,7 +353,7 @@ const DEFAULT_STATE = () => ({
   labels:[{front:'安全管理',back:''},{front:'使用材料',back:''},{front:'出来形管理',back:''}],
   style:{font:'gothic', bold:true, color:'#000000', sizeMode:'auto', sizePt:12, dir:'v', align:'center',
          compress:true, pad:1, vside:'r', backSame:true, backBlank:false, backFlip:false, swap:false, circleAll:false},
-  start:0, copies:1, zoom:1, showAll:false,
+  used:[], copies:1, zoom:1,
 });
 let S = load();
 
@@ -352,6 +372,7 @@ function merge(d,s){
   if(!s.fontReset){ if(o.style.font==='msp'){ o.style.font='gothic'; o.style.bold=true; } o.fontReset = true; }
   if(!FONTS[o.style.font]) o.style.font = 'gothic';
   if(!s.padV2){ o.style.pad = 1; o.padV2 = true; }
+  if(!Array.isArray(s.used)){ o.used = []; for(let i=0;i<(s.start|0);i++) o.used.push(i); }
   if(!s.flipV2){ o.style.backFlip = o.style.dir==='h'; o.flipV2 = true; }  // 横書きは逆さ・縦書きは逆さにしない  // 「ふちの余白」を「枠線からの余白」に変えた
   if(!Array.isArray(o.labels)) o.labels = [];
   if(!Array.isArray(o.custom)) o.custom = [];
@@ -555,17 +576,36 @@ function halves(r, fold){
   if(fold==='v') return [{x:r.x,y:r.y,w:r.w/2,h:r.h},{x:r.x+r.w/2,y:r.y,w:r.w/2,h:r.h}];
   return [r];
 }
+const isBlank = l => !l || !((l.front||'').trim() || (l.back||'').trim());
+/* 入れた文字（空の行＝そのラベルは空ける。うしろの空は捨てる） */
+function baseList(){
+  let n = S.labels.length; while(n>0 && isBlank(S.labels[n-1])) n--;
+  return S.labels.slice(0, n);
+}
 function expandedLabels(){
-  const out=[];
-  const list = S.labels.filter(l=>(l.front||'').trim()||(l.back||'').trim());
-  const k = Math.max(1, S.copies|0);
+  const out=[], list = baseList(), k = Math.max(1, S.copies|0);
   for(let i=0;i<k;i++) list.forEach(l=>out.push(l));
   return out;
 }
-function pageCount(){
-  const n = expandedLabels().length;
-  return Math.max(1, Math.ceil((S.start + n)/perSheet()));
+function usedSet(){ const per = perSheet(); return new Set((S.used||[]).filter(i=>i>=0 && i<per)); }
+/* ラベルをシートの場所にわりあてる：1枚目の使用済みはとばす */
+function assignSlots(){
+  const per = perSheet(), used = usedSet(), labels = expandedLabels();
+  const map = new Map(); let k = 0, g = 0, last = -1;
+  while(k < labels.length){
+    if(!(g < per && used.has(g))){ if(!isBlank(labels[k])) last = g; map.set(g, {l:labels[k], k}); k++; }
+    g++;
+  }
+  return {map, pages: Math.max(1, Math.ceil((last+1)/per))};
 }
+/* g 番目の場所に入る文字の番号（使用済みなら null） */
+function slotK(g){
+  const per = perSheet(), used = usedSet();
+  if(g < per && used.has(g)) return null;
+  let k = 0; for(let i=0;i<g;i++) if(!(i < per && used.has(i))) k++;
+  return k;
+}
+function pageCount(){ return assignSlots().pages; }
 /* 文字を入れる範囲：折り目のそばの見えるところ（textH が 0 なら半分の面ぜんぶ） */
 /* 文字を入れる箱：ラベルの枠線（frame）＋枠線からの余白（st.pad）だけ内側。
    折り目のあるラベルは、折り目のそばの見えるところ（折り目から textGap、高さ textH）に入れ、
@@ -599,7 +639,7 @@ function labelSVG(l, r, d, st){
 function pageSVG(pi, mode){
   const d = dims(), st = effStyle(), a = adj(), G = paperGeom();
   const onA4 = G.onPaper, PW = G.w, PH = G.h, ox = G.ox, oy = G.oy;
-  const labels = expandedLabels(), per = perSheet();
+  const per = perSheet(), A = assignSlots(), used0 = usedSet();
   let body = '';
   // シートの絵（プレビュー）
   if(mode==='preview'){
@@ -613,13 +653,13 @@ function pageSVG(pi, mode){
     }
   }
   for(let s=0; s<per; s++){
-    const idx = pi*per + s - S.start;
+    const gi = pi*per + s;
     const r = slotRect(s, d);
-    const used = pi===0 && s < S.start;
-    const l = (idx>=0 && idx<labels.length) ? labels[idx] : null;
+    const used = pi===0 && used0.has(s);
+    const a = A.map.get(gi), l = a && !isBlank(a.l) ? a.l : null;
     if(mode==='preview'){
-      const fillc = used ? '#d4d8dd' : '#ffffff';
-      body += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="1.2" fill="${fillc}" stroke="${used?'#a9b0b8':'#3d7fd6'}" stroke-width="0.7"${l?` data-li="${S.labels.indexOf(l)}" style="cursor:pointer"`:''}/>`;
+      const fillc = used ? '#d4d8dd' : '#ffffff', ed = gi===editG;
+      body += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="1.2" fill="${fillc}" stroke="${ed?'#e8590c':used?'#a9b0b8':'#3d7fd6'}" stroke-width="${ed?1.4:0.7}" data-g="${gi}" style="cursor:pointer"/>`;
       if(d.fold==='h') body += `<line x1="${r.x}" y1="${r.y+r.h/2}" x2="${r.x+r.w}" y2="${r.y+r.h/2}" stroke="#9bb8df" stroke-width="0.25" stroke-dasharray="1 0.8" pointer-events="none"/>`;
       if(d.fold==='v') body += `<line x1="${r.x+r.w/2}" y1="${r.y}" x2="${r.x+r.w/2}" y2="${r.y+r.h}" stroke="#9bb8df" stroke-width="0.25" stroke-dasharray="1 0.8" pointer-events="none"/>`;
       if(!used && d.textH>0 && d.fold!=='none') for(const z of textZones(r,d,st)) body += `<rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" fill="#f1f6fd" stroke="#c9daf2" stroke-width="0.2" pointer-events="none"/>`;
@@ -713,11 +753,12 @@ function renderDims(){
 }
 function labelsToText(){
   const diff = !S.style.backSame && !S.style.backBlank;
-  return S.labels.filter(l=>(l.front||'').trim()||(l.back||'').trim())
+  return baseList()
     .map(l=>(l.front||'').replace(/\n/g,'／') + (diff && (l.back||'').trim() ? '｜'+(l.back||'').replace(/\n/g,'／') : '')).join('\n');
 }
 function textToLabels(t){
-  return t.replace(/\r/g,'').split('\n').filter(l=>l.trim()).map(l=>{
+  const ls = t.replace(/\r/g,'').split('\n'); while(ls.length && !ls[ls.length-1].trim()) ls.pop();
+  return ls.map(l=>{
     const parts = l.split(/\t|｜|\|/);
     const fix = s => (s||'').replace(/^"|"$/g,'').replace(/／/g,'\n').trim();
     return {front: fix(parts[0]), back: fix(parts.slice(1).join(' '))};
@@ -729,8 +770,8 @@ function renderLabels(){
   if(document.activeElement!==ta) ta.value = labelsToText();
   $('backBox').style.display = d.fold==='none' ? 'none' : '';
   $('backMode').value = st.backBlank ? 'blank' : st.backSame ? 'same' : 'diff';
-  $('textHint').textContent = (!st.backSame && !st.backBlank && d.fold!=='none') ? '（／で改行・｜のあとが裏）' : '（／でラベルの中で改行）';
-  $('labelCount').textContent = `${S.labels.filter(l=>(l.front||'').trim()||(l.back||'').trim()).length} 枚`;
+  $('textHint').textContent = (!st.backSame && !st.backBlank && d.fold!=='none') ? '／で改行、｜のあとが裏の文字。' : '／でラベルの中で改行。';
+  $('labelCount').textContent = `${S.labels.filter(l=>!isBlank(l)).length} 枚`;
 }
 function renderStyle(){
   const st = S.style, d = dims();
@@ -746,12 +787,12 @@ function renderStyle(){
 }
 function renderPrintBox(){
   const d = dims(), a = adj(), pp = paper(), per = perSheet();
-  if(S.start >= per) S.start = 0;
+  const used = usedSet();
   let g = '';
-  for(let s=0;s<per;s++) g += `<button data-st="${s}" class="${s<S.start?'used':s===S.start?'st':''}" title="${s+1}番目から">${s+1}</button>`;
+  for(let s=0;s<per;s++) g += `<button data-st="${s}" class="${used.has(s)?'used':''}" title="${s+1}番目：押すと使用済み／空きを切りかえ">${s+1}</button>`;
   $('startGrid').style.gridTemplateColumns = `repeat(${d.cols}, 24px)`;
   $('startGrid').innerHTML = g;
-  $('startSum').textContent = S.start>0 ? `${S.start+1}番目から（使いかけ）` : '使いかけのシート';
+  $('startSum').textContent = used.size ? `使用済み ${used.size} 枚をとばす` : '使いかけのシート';
   $('copies').value = S.copies;
   $('dx').value = a.dx; $('dy').value = a.dy; $('sx').value = a.sx; $('sy').value = a.sy;
   const a4 = isA4Sheet(d), G = paperGeom();
@@ -793,7 +834,7 @@ function renderPreview(){
   if(n>show) h += `<div class="pagecap">（${show} 枚目まで表示。印刷は全部の ${n} 枚）</div>`;
   $('pages').innerHTML = h;
   $('zoomVal').textContent = Math.round(S.zoom*100)+'%';
-  const total = expandedLabels().length;
+  const total = expandedLabels().filter(l=>!isBlank(l)).length;
   $('summary').textContent = `　ラベル ${total} 枚・シート ${n} 枚`;
 }
 function renderAll(){ renderPresets(); renderDims(); renderLabels(); renderStyle(); renderPrintBox(); renderPreview(); save(); }
@@ -804,7 +845,7 @@ function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('on'
 
 $('presetList').addEventListener('click', e=>{
   const b = e.target.closest('[data-pid]'); if(!b) return;
-  S.presetId = b.dataset.pid; S.start = 0; renderAll();
+  S.presetId = b.dataset.pid; S.used = []; closePop(); renderAll();
 });
 $('dimsBox').addEventListener('input', e=>{
   const k = e.target.dataset.k; if(!k) return;
@@ -834,7 +875,7 @@ $('btnDelPreset').onclick = ()=>{
 $('labelText').addEventListener('input', e=>{
   S.labels = textToLabels(e.target.value);
   if(S.labels.some(l=>l.back) && S.style.backSame){ S.style.backSame=false; S.style.backBlank=false; $('backMode').value='diff'; }
-  $('labelCount').textContent = `${S.labels.length} 枚`;
+  $('labelCount').textContent = `${S.labels.filter(l=>!isBlank(l)).length} 枚`;
   refresh();
 });
 $('labelText').addEventListener('blur', ()=>renderLabels());
@@ -843,14 +884,75 @@ $('backMode').addEventListener('change', e=>{
   renderLabels(); refresh();
 });
 $('btnClear').onclick = ()=>{ if(!confirm('入れた文字を全部消しますか？')) return; S.labels=[]; renderLabels(); refresh(); };
-// プレビューのラベルをクリック → その行をえらぶ
-$('pages').addEventListener('click', e=>{
-  const r = e.target.closest('[data-li]'); if(!r) return;
-  const i = +r.dataset.li; if(!(i>=0)) return;
-  const ta = $('labelText'), lines = ta.value.split('\n');
-  let k = -1, pos = 0;
-  for(let j=0;j<lines.length;j++){ if(lines[j].trim()) k++; if(k===i){ ta.focus(); ta.setSelectionRange(pos, pos+lines[j].length); const lh = ta.scrollHeight/Math.max(1,lines.length); ta.scrollTop = Math.max(0, j*lh - ta.clientHeight/2); return; } pos += lines[j].length+1; }
+// ===== プレビューで直接打つ =====
+let editG = -1;
+function editIndex(k){  // わりあて番号 k → S.labels の番号
+  const n = baseList().length, c = Math.max(1, S.copies|0);
+  if(c>1) return k < n*c ? k % n : n + (k - n*c);
+  return k;
+}
+function openPop(g){
+  const per = perSheet(), k = slotK(g);
+  editG = g; renderPreview();
+  const pop = $('pop'); pop.hidden = false;
+  const isUsed = k===null;
+  $('popTitle').textContent = `${Math.floor(g/per)+1}枚目の ${g%per+1}番目` + (isUsed ? '（使用済み）' : '');
+  $('popUsedBox').style.display = g < per ? '' : 'none';
+  $('popUsed').checked = isUsed;
+  const diff = !S.style.backSame && !S.style.backBlank && dims().fold!=='none';
+  $('popFront').style.display = isUsed ? 'none' : ''; $('popDel').style.display = isUsed ? 'none' : '';
+  $('popBack').style.display = (!isUsed && diff) ? '' : 'none';
+  if(!isUsed){
+    const l = S.labels[editIndex(k)] || {};
+    $('popFront').value = (l.front||'').replace(/\n/g,'／'); $('popBack').value = (l.back||'').replace(/\n/g,'／');
+  }
+  placePop();
+  if(!isUsed){ $('popFront').focus(); $('popFront').select(); }
+}
+function placePop(){
+  const rect = document.querySelector(`#pages [data-g="${editG}"]`), pop = $('pop');
+  if(!rect){ return; }
+  rect.scrollIntoView({block:'nearest', inline:'nearest'});
+  const b = rect.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  let x = b.left + b.width/2 - w/2, y = b.bottom + 8;
+  if(y + h > innerHeight - 8) y = Math.max(8, b.top - h - 8);
+  x = Math.max(8, Math.min(innerWidth - w - 8, x));
+  pop.style.left = x+'px'; pop.style.top = y+'px';
+}
+function closePop(){ editG = -1; $('pop').hidden = true; renderPreview(); }
+function setLabel(field, v){
+  const k = slotK(editG); if(k===null) return;
+  const i = editIndex(k);
+  while(S.labels.length <= i) S.labels.push({front:'', back:''});
+  S.labels[i][field] = v.replace(/／/g,'\n');
+  renderLabels(); renderPreview(); placePop(); save();
+}
+function stepPop(dir){
+  const per = perSheet(), used = usedSet(); let g = editG;
+  do { g += dir; } while(g >= 0 && g < per && used.has(g));
+  if(g < 0) return;
+  openPop(g);
+}
+$('popFront').addEventListener('input', e=>setLabel('front', e.target.value));
+$('popBack').addEventListener('input', e=>setLabel('back', e.target.value));
+for(const id of ['popFront','popBack']) $(id).addEventListener('keydown', e=>{
+  if(e.isComposing || e.keyCode===229) return;
+  if(e.key==='Enter'){ e.preventDefault(); stepPop(e.shiftKey ? -1 : 1); }
+  else if(e.key==='Escape'){ e.preventDefault(); closePop(); }
 });
+$('popNext').onclick = ()=>stepPop(1); $('popPrev').onclick = ()=>stepPop(-1);
+$('popClose').onclick = closePop;
+$('popDel').onclick = ()=>{ setLabel('front',''); setLabel('back',''); $('popFront').value=''; $('popBack').value=''; $('popFront').focus(); };
+$('popUsed').onchange = e=>{ const g = editG; toggleUsed(g); openPop(g); };
+window.addEventListener('resize', ()=>{ if(editG>=0) placePop(); });
+$('view').addEventListener('scroll', ()=>{ if(editG>=0) placePop(); });
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && editG>=0) closePop(); });
+// プレビューのラベルをクリック → その場で文字を打つ
+$('pages').addEventListener('click', e=>{
+  const r = e.target.closest('[data-g]'); if(!r) return;
+  openPop(+r.dataset.g);
+});
+
 
 // 見た目
 const bindStyle = (id, key, conv=v=>v, ev='input')=>$(id).addEventListener(ev, e=>{ S.style[key] = conv(e.target.type==='checkbox'? e.target.checked : e.target.value); renderStyle(); renderLabels(); refresh(); });
@@ -863,7 +965,15 @@ bindStyle('circleAll','circleAll');
 document.querySelectorAll('input[name=dir]').forEach(r=>r.addEventListener('change', e=>{ S.style.dir = e.target.value; S.style.backFlip = e.target.value==='h'; renderStyle(); refresh(); }));
 
 // 印刷の設定
-$('startGrid').addEventListener('click', e=>{ const b = e.target.closest('[data-st]'); if(!b) return; S.start = +b.dataset.st; refresh(); });
+$('startGrid').addEventListener('click', e=>{
+  const b = e.target.closest('[data-st]'); if(!b) return;
+  toggleUsed(+b.dataset.st);
+});
+function toggleUsed(i){
+  const u = usedSet(); if(u.has(i)) u.delete(i); else u.add(i);
+  S.used = [...u].sort((a,b)=>a-b); refresh();
+}
+$('btnUsedClear').onclick = ()=>{ S.used = []; refresh(); };
 $('copies').addEventListener('input', e=>{ S.copies = Math.max(1, Math.min(99, +e.target.value||1)); renderPreview(); save(); });
 for(const k of ['dx','dy','sx','sy']){
   $(k).addEventListener('input', e=>{ const v = parseFloat(e.target.value); if(!isFinite(v)) return; S.adjust[S.presetId] = Object.assign(adj(), {[k]:v}); save(); });
@@ -886,7 +996,7 @@ $('zoomOut').onclick = ()=>{ S.zoom = Math.max(0.3, S.zoom/1.2); renderPreview()
 function doPrint(mode){
   const G = paperGeom(), PW = G.w, PH = G.h;
   const n = mode==='test' ? 1 : pageCount();
-  if(mode==='print' && !expandedLabels().length){ toast('文字が入っていません'); return; }
+  if(mode==='print' && !expandedLabels().some(l=>!isBlank(l))){ toast('文字が入っていません'); return; }
   let h=''; for(let i=0;i<n;i++) h += pageSVG(i, mode);
   $('printArea').innerHTML = h;
   let ps = $('pageStyle'); if(!ps){ ps = document.createElement('style'); ps.id='pageStyle'; document.head.appendChild(ps); }
