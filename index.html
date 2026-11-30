@@ -151,7 +151,8 @@ dialog textarea{width:100%;height:220px}
     <h2><span class="no">3</span>文字の見た目</h2>
     <div class="row">書体
       <select id="font">
-        <option value="gothic">ゴシック</option>
+        <option value="msp">ＭＳ Ｐゴシック</option>
+        <option value="gothic">游ゴシック</option>
         <option value="mincho">明朝</option>
         <option value="maru">丸ゴシック</option>
         <option value="ud">UD 教科書体</option>
@@ -170,12 +171,16 @@ dialog textarea{width:100%;height:220px}
     <div class="row">
       <label class="chk"><input type="radio" name="dir" value="h">横書き</label>
       <label class="chk"><input type="radio" name="dir" value="v">縦書き</label>
+      <span id="vsideBox">字の向き
+        <select id="vside"><option value="r">右へ回して読む</option><option value="l">左へ回して読む</option></select>
+      </span>
       <span id="alignBox">そろえ
         <select id="align"><option value="center">中央</option><option value="left">左</option><option value="right">右</option></select>
       </span>
     </div>
     <div class="row">
-      <label class="chk"><input type="checkbox" id="compress">長い文字は横に縮めて入れる</label>
+      <label class="chk"><input type="checkbox" id="uniform">全部のラベルで字の大きさをそろえる</label>
+      <label class="chk"><input type="checkbox" id="compress">長い文字は縮めて入れる</label>
       <label class="chk"><input type="checkbox" id="wrap">長い時は2行に分ける</label>
     </div>
     <div class="row">ふちの余白 <input type="number" id="pad" min="0" max="8" step="0.1"> mm
@@ -322,6 +327,7 @@ const PRESETS = [
 ];
 const DIM_KEYS = ['sheetW','sheetH','cols','rows','labelW','labelH','marginL','marginT','pitchX','pitchY','fold','textH','textGap'];
 const FONTS = {
+  msp:"'MS PGothic','ＭＳ Ｐゴシック','MS Gothic','ＭＳ ゴシック','Hiragino Sans',sans-serif",
   gothic:"'Yu Gothic','游ゴシック',YuGothic,'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP',Meiryo,sans-serif",
   mincho:"'Yu Mincho','游明朝',YuMincho,'Hiragino Mincho ProN','MS Mincho','Noto Serif JP',serif",
   maru:"'HG丸ｺﾞｼｯｸM-PRO','HGMaruGothicMPRO','Hiragino Maru Gothic ProN','BIZ UDPGothic','Yu Gothic',sans-serif",
@@ -351,8 +357,8 @@ const DEFAULT_STATE = () => ({
   paper:{},          // 品番ごとの印刷のしかた {mode,carrierX,carrierY}
   custom:[],         // 自分の品番
   labels:[{front:'安全管理',back:''},{front:'使用材料',back:''},{front:'出来形管理',back:''}],
-  style:{font:'gothic', bold:true, color:'#000000', sizeMode:'auto', sizePt:12, dir:'h', align:'center',
-         compress:true, pad:1.5, backSame:true, backBlank:false, backFlip:true, swap:false},
+  style:{font:'msp', bold:false, color:'#000000', sizeMode:'auto', sizePt:12, dir:'v', align:'center',
+         compress:true, pad:1.5, vside:'r', backSame:true, backBlank:false, backFlip:true, swap:false},
   start:0, copies:1, zoom:1, showAll:false,
 });
 let S = load();
@@ -430,9 +436,16 @@ const ROT_V = new Set([...'ー－-—―～〜~…‥（）()「」『』【】�
 const SMALL_KANA = new Set([...'ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ、。，．']);
 
 /* 1つの面（表または裏）に文字を描く */
-function textSVG(str, r, rot, st){
+function textSVG(str, r, rot, st, measure){
   str = (str||'').replace(/\r/g,'');
   if(!str.trim()) return '';
+  // 縦書き：ラベルを横向きに貼ったとき縦に読めるよう、字を寝かせて細長い向きに並べる
+  let vrot = 0;
+  if(st.dir==='v'){
+    const c0x = r.x + r.w/2, c0y = r.y + r.h/2;
+    r = {x:c0x - r.h/2, y:c0y - r.w/2, w:r.h, h:r.w};
+    vrot = st.vside==='l' ? 90 : -90;
+  }
   const pad = Math.max(0, +st.pad||0);
   const aw = Math.max(0.5, r.w-2*pad), ah = Math.max(0.5, r.h-2*pad);
   const cx = r.x + r.w/2, cy = r.y + r.h/2;
@@ -452,6 +465,7 @@ function textSVG(str, r, rot, st){
       const fsW = Math.min(aw/(n*colGap), maxFs);
       if(fsW > fs){ const need = ah/(maxLen*fsW); sy = Math.max(0.6, need); fs = Math.min(fsW, ah/(maxLen*sy)); }
     }
+    if(measure) return fs;
     chars.forEach((cs,i)=>{
       const x = cx + ((n-1)/2 - i)*fs*colGap;
       const step = fs*sy;
@@ -491,6 +505,7 @@ function textSVG(str, r, rot, st){
         if(alt.fs*Math.min(1,alt.sx/0.8) > best.fs*Math.min(1,best.sx/0.8)*1.15) best = alt;
       }
     }
+    if(measure) return best.fs;
     const fs = best.fs, sx = best.sx, ls = best.ls, nn = ls.length;
     const anchor = st.align==='left'?'start':st.align==='right'?'end':'middle';
     const x0 = st.align==='left'? r.x+pad : st.align==='right'? r.x+r.w-pad : cx;
@@ -501,10 +516,26 @@ function textSVG(str, r, rot, st){
     });
     out = sx<0.999 ? `<g transform="translate(${x0.toFixed(3)} 0) scale(${sx.toFixed(4)} 1) translate(${(-x0).toFixed(3)} 0)">${g}</g>` : g;
   }
-  if(rot) out = `<g transform="rotate(${rot} ${cx.toFixed(3)} ${cy.toFixed(3)})">${out}</g>`;
+  const tr = (rot + vrot) % 360;
+  if(tr) out = `<g transform="rotate(${tr} ${cx.toFixed(3)} ${cy.toFixed(3)})">${out}</g>`;
   return out;
 }
 
+/* 全部のラベルの字の大きさをそろえる：いちばん小さくなるラベルに合わせる */
+function effStyle(){
+  const st = S.style;
+  if(st.uniform===false) return st;
+  const d = dims(), zs = textZones(slotRect(0,d), d, st);
+  let m = 1e9;
+  for(const l of S.labels){
+    const f = (l.front||'').trim() ? l.front : '';
+    const bk = st.backBlank ? '' : (st.backSame ? f : (l.back||''));
+    if(f.trim()) m = Math.min(m, textSVG(f, zs[0], 0, st, true)||1e9);
+    if(zs[1] && bk.trim()) m = Math.min(m, textSVG(bk, zs[1], 0, st, true)||1e9);
+  }
+  if(!(m < 1e8)) return st;
+  return Object.assign({}, st, {sizeMode:'fixed', sizePt: m*72/25.4});
+}
 /* ============ ページを作る ============ */
 function slotRect(s, d){
   const c = s % d.cols, r = Math.floor(s / d.cols);
@@ -548,7 +579,7 @@ function labelSVG(l, r, d, st){
 
 /* mode: 'preview' | 'print' | 'test' */
 function pageSVG(pi, mode){
-  const d = dims(), st = S.style, a = adj(), G = paperGeom();
+  const d = dims(), st = effStyle(), a = adj(), G = paperGeom();
   const onA4 = G.onPaper, PW = G.w, PH = G.h, ox = G.ox, oy = G.oy;
   const labels = expandedLabels(), per = perSheet();
   let body = '';
@@ -684,7 +715,8 @@ function renderStyle(){
   $('sizeMode').value = st.sizeMode; $('sizePt').value = st.sizePt; $('sizeFixedBox').style.display = st.sizeMode==='fixed'?'':'none';
   document.querySelectorAll('input[name=dir]').forEach(r=>r.checked = r.value===st.dir);
   $('align').value = st.align; $('alignBox').style.display = st.dir==='h'?'':'none';
-  $('compress').checked = st.compress; $('wrap').checked = !st.noWrap; $('wrap').parentElement.style.display = st.dir==='h'?'':'none'; $('pad').value = st.pad;
+  $('vside').value = st.vside||'r'; $('vsideBox').style.display = st.dir==='v'?'':'none';
+  $('uniform').checked = st.uniform!==false; $('compress').checked = st.compress; $('wrap').checked = !st.noWrap; $('wrap').parentElement.style.display = st.dir==='h'?'':'none'; $('pad').value = st.pad;
   $('backSame').checked = st.backSame; $('backBlank').checked = st.backBlank;
   $('backFlip').checked = st.backFlip; $('swap').checked = st.swap;
   $('flipRow').style.display = d.fold==='none'?'none':''; $('swapRow').style.display = d.fold==='none'?'none':'';
@@ -810,7 +842,7 @@ $('pages').addEventListener('click', e=>{
 const bindStyle = (id, key, conv=v=>v, ev='input')=>$(id).addEventListener(ev, e=>{ S.style[key] = conv(e.target.type==='checkbox'? e.target.checked : e.target.value); renderStyle(); renderLabels(); refresh(); });
 bindStyle('font','font'); bindStyle('bold','bold'); bindStyle('color','color');
 bindStyle('sizeMode','sizeMode'); bindStyle('sizePt','sizePt', v=>+v||12);
-bindStyle('align','align'); bindStyle('compress','compress'); bindStyle('pad','pad', v=>Math.max(0,+v||0));
+bindStyle('align','align'); bindStyle('uniform','uniform'); bindStyle('vside','vside'); bindStyle('compress','compress'); bindStyle('pad','pad', v=>Math.max(0,+v||0));
 bindStyle('backFlip','backFlip'); bindStyle('wrap','noWrap', v=>!v); bindStyle('swap','swap');
 $('backSame').addEventListener('change', e=>{ S.style.backSame = e.target.checked; if(e.target.checked) S.style.backBlank=false; renderStyle(); renderLabels(); refresh(); });
 $('backBlank').addEventListener('change', e=>{ S.style.backBlank = e.target.checked; if(e.target.checked) S.style.backSame=false; renderStyle(); renderLabels(); refresh(); });
