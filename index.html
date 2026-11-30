@@ -83,7 +83,12 @@ table.dims td:first-child{color:var(--sub)}
 .pagebox{margin-bottom:8px}
 .page svg{display:block;width:100%;height:auto}
 .pagecap{text-align:center;color:var(--sub);font-size:13px;margin:-10px 0 14px}
-#zoombar{display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:12px;color:var(--sub);font-size:13px}
+#zoombar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center;margin-bottom:10px;color:var(--ink);font-size:14px}
+#zoombar #summary{color:var(--sub);font-size:13px}
+#zoombar .zoom{display:inline-flex;align-items:center;gap:4px;color:var(--sub);font-size:13px}
+#pickBar{max-width:640px;margin:0 auto 12px;padding:8px 12px;border-radius:10px;font-size:14px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+#pickBar.picking{background:#fff4e6;border:2px solid #e8590c}
+#pickBar.done{background:#eef3fa;border:1px solid #c9daf2}
 dialog{border:none;border-radius:14px;padding:18px 20px;max-width:640px;width:calc(100% - 32px);box-shadow:0 10px 40px rgba(0,0,0,.3)}
 dialog::backdrop{background:rgba(20,30,45,.45)}
 dialog h3{margin:0 0 10px}
@@ -214,7 +219,6 @@ dialog textarea{width:100%;height:220px}
       <div class="warn" id="paperWarn"></div>
     </div>
     <div class="row">部数 <input type="number" id="copies" min="1" max="99"> 組
-      <details id="startBox" class="inline"><summary id="startSum"></summary><div class="hint">もう使った場所を押して灰色にすると、そこはとばします（プレビューのラベルからも切りかえられます）</div><div id="startGrid" class="startgrid"></div> <button class="small" id="btnUsedClear">全部空きに戻す</button></details>
     </div>
     <div class="row">
       <button id="btnTest">テスト印刷</button>
@@ -245,9 +249,12 @@ dialog textarea{width:100%;height:220px}
 </div>
 <div id="view">
   <div id="zoombar">
-    <button class="small" id="zoomOut">－</button><span id="zoomVal"></span><button class="small" id="zoomIn">＋</button>
+    <span>1枚目のシート</span>
+    <span class="seg"><label><input type="radio" name="sheet1" value="new"><span>新しいシート</span></label><label><input type="radio" name="sheet1" value="part"><span>使いかけ</span></label></span>
     <span id="summary"></span>
+    <span class="zoom"><button class="small" id="zoomOut">－</button><span id="zoomVal"></span><button class="small" id="zoomIn">＋</button></span>
   </div>
+  <div id="pickBar" hidden></div>
   <div id="pages"></div>
 </div>
 </main>
@@ -259,9 +266,8 @@ dialog textarea{width:100%;height:220px}
   <div class="row">
     <button class="small" id="popPrev">← 前</button><button class="small" id="popNext">次 →</button>
     <button class="small danger" id="popDel">空ける</button>
-    <label class="chk" id="popUsedBox"><input type="checkbox" id="popUsed">使用済み</label>
   </div>
-  <div class="hint">Enter で次へ・Shift+Enter で前へ・Esc で閉じる</div>
+  <div class="hint">Enter で次のラベルへ・Esc で閉じる</div>
 </div>
 <div id="printArea"></div>
 <div id="toast"></div>
@@ -297,7 +303,7 @@ dialog textarea{width:100%;height:220px}
     <li><b>品番</b>：袋の品番（タ-PC21、タ-22 など）と同じものを押す。色ちがいも同じ。</li>
     <li><b>文字</b>：右のラベルを押すと、その場で打てます（Enter で次のラベル）。Excel から貼るときは「まとめて入力・貼り付け」、番号だけなら「連番を作る」。</li>
     <li><b>見た目</b>：縦書き／横書きをえらぶ。字の大きさはふつう「自動」のまま。</li>
-    <li><b>使いかけのシート</b>：使った場所は「使いかけのシート」かラベルを押して「使用済み」にすると、とばして印刷します。</li>
+    <li><b>使いかけのシート</b>：右上の「1枚目のシート」で「使いかけ」を押し、1枚目のもう使ったラベルを押して灰色にして「できた」。灰色のところはとばし、2枚目からは全部に印刷します。</li>
     <li><b>印刷</b>：はじめての品番は「テスト印刷」で普通の紙に枠だけ出し、シートに重ねて確かめる。ずれていたら「ずれを直す」に mm で入れる（一度合わせれば覚えています）。</li>
     <li>印刷画面では、用紙サイズをアプリに出ているものにし、倍率 100%・余白なしにする。</li>
   </ol>
@@ -373,6 +379,8 @@ function merge(d,s){
   if(!FONTS[o.style.font]) o.style.font = 'gothic';
   if(!s.padV2){ o.style.pad = 1; o.padV2 = true; }
   if(!Array.isArray(s.used)){ o.used = []; for(let i=0;i<(s.start|0);i++) o.used.push(i); }
+  if(o.partial===undefined) o.partial = o.used.length>0;
+  if(!o.partial) o.used = [];
   if(!s.flipV2){ o.style.backFlip = o.style.dir==='h'; o.flipV2 = true; }  // 横書きは逆さ・縦書きは逆さにしない  // 「ふちの余白」を「枠線からの余白」に変えた
   if(!Array.isArray(o.labels)) o.labels = [];
   if(!Array.isArray(o.custom)) o.custom = [];
@@ -663,7 +671,7 @@ function pageSVG(pi, mode){
       if(d.fold==='h') body += `<line x1="${r.x}" y1="${r.y+r.h/2}" x2="${r.x+r.w}" y2="${r.y+r.h/2}" stroke="#9bb8df" stroke-width="0.25" stroke-dasharray="1 0.8" pointer-events="none"/>`;
       if(d.fold==='v') body += `<line x1="${r.x+r.w/2}" y1="${r.y}" x2="${r.x+r.w/2}" y2="${r.y+r.h}" stroke="#9bb8df" stroke-width="0.25" stroke-dasharray="1 0.8" pointer-events="none"/>`;
       if(!used && d.textH>0 && d.fold!=='none') for(const z of textZones(r,d,st)) body += `<rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" fill="#f1f6fd" stroke="#c9daf2" stroke-width="0.2" pointer-events="none"/>`;
-      if(used) body += `<text x="${r.x+r.w/2}" y="${r.y+r.h/2}" font-size="${Math.min(r.w,r.h)/5}" text-anchor="middle" dominant-baseline="central" fill="#8a929b" font-family="${esc(FONTS.gothic)}">使用済</text>`;
+      if(used) body += `<text x="${r.x+r.w/2}" y="${r.y+r.h/2}" font-size="${Math.min(r.w,r.h)/5}" text-anchor="middle" dominant-baseline="central" fill="#6c757d" font-family="${esc(FONTS.gothic)}" pointer-events="none">使った</text>`;
     }
     if(mode==='test'){
       body += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="#000" stroke-width="0.2"/>`;
@@ -787,12 +795,7 @@ function renderStyle(){
 }
 function renderPrintBox(){
   const d = dims(), a = adj(), pp = paper(), per = perSheet();
-  const used = usedSet();
-  let g = '';
-  for(let s=0;s<per;s++) g += `<button data-st="${s}" class="${used.has(s)?'used':''}" title="${s+1}番目：押すと使用済み／空きを切りかえ">${s+1}</button>`;
-  $('startGrid').style.gridTemplateColumns = `repeat(${d.cols}, 24px)`;
-  $('startGrid').innerHTML = g;
-  $('startSum').textContent = used.size ? `使用済み ${used.size} 枚をとばす` : '使いかけのシート';
+  renderSheet1();
   $('copies').value = S.copies;
   $('dx').value = a.dx; $('dy').value = a.dy; $('sx').value = a.sx; $('sy').value = a.sy;
   const a4 = isA4Sheet(d), G = paperGeom();
@@ -845,7 +848,7 @@ function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('on'
 
 $('presetList').addEventListener('click', e=>{
   const b = e.target.closest('[data-pid]'); if(!b) return;
-  S.presetId = b.dataset.pid; S.used = []; closePop(); renderAll();
+  S.presetId = b.dataset.pid; S.used = []; S.partial = false; picking = false; closePop(); renderAll();
 });
 $('dimsBox').addEventListener('input', e=>{
   const k = e.target.dataset.k; if(!k) return;
@@ -897,8 +900,6 @@ function openPop(g){
   const pop = $('pop'); pop.hidden = false;
   const isUsed = k===null;
   $('popTitle').textContent = `${Math.floor(g/per)+1}枚目の ${g%per+1}番目` + (isUsed ? '（使用済み）' : '');
-  $('popUsedBox').style.display = g < per ? '' : 'none';
-  $('popUsed').checked = isUsed;
   const diff = !S.style.backSame && !S.style.backBlank && dims().fold!=='none';
   $('popFront').style.display = isUsed ? 'none' : ''; $('popDel').style.display = isUsed ? 'none' : '';
   $('popBack').style.display = (!isUsed && diff) ? '' : 'none';
@@ -943,14 +944,16 @@ for(const id of ['popFront','popBack']) $(id).addEventListener('keydown', e=>{
 $('popNext').onclick = ()=>stepPop(1); $('popPrev').onclick = ()=>stepPop(-1);
 $('popClose').onclick = closePop;
 $('popDel').onclick = ()=>{ setLabel('front',''); setLabel('back',''); $('popFront').value=''; $('popBack').value=''; $('popFront').focus(); };
-$('popUsed').onchange = e=>{ const g = editG; toggleUsed(g); openPop(g); };
 window.addEventListener('resize', ()=>{ if(editG>=0) placePop(); });
 $('view').addEventListener('scroll', ()=>{ if(editG>=0) placePop(); });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && editG>=0) closePop(); });
 // プレビューのラベルをクリック → その場で文字を打つ
 $('pages').addEventListener('click', e=>{
   const r = e.target.closest('[data-g]'); if(!r) return;
-  openPop(+r.dataset.g);
+  const g = +r.dataset.g, per = perSheet();
+  if(picking){ if(g < per) toggleUsed(g); else toast('使ったところは1枚目だけ選べます'); return; }
+  if(g < per && usedSet().has(g)){ toast('灰色は使ったところです。上の「使ったところを選びなおす」で変えられます'); return; }
+  openPop(g);
 });
 
 
@@ -965,15 +968,32 @@ bindStyle('circleAll','circleAll');
 document.querySelectorAll('input[name=dir]').forEach(r=>r.addEventListener('change', e=>{ S.style.dir = e.target.value; S.style.backFlip = e.target.value==='h'; renderStyle(); refresh(); }));
 
 // 印刷の設定
-$('startGrid').addEventListener('click', e=>{
-  const b = e.target.closest('[data-st]'); if(!b) return;
-  toggleUsed(+b.dataset.st);
-});
+// 1枚目：新しいシート／使いかけ
+let picking = false;
 function toggleUsed(i){
   const u = usedSet(); if(u.has(i)) u.delete(i); else u.add(i);
   S.used = [...u].sort((a,b)=>a-b); refresh();
 }
-$('btnUsedClear').onclick = ()=>{ S.used = []; refresh(); };
+function renderSheet1(){
+  const part = !!S.partial, n = usedSet().size, bar = $('pickBar');
+  document.querySelectorAll('input[name=sheet1]').forEach(r=>r.checked = r.value===(part?'part':'new'));
+  if(!part){ bar.hidden = true; return; }
+  bar.hidden = false;
+  if(picking){
+    bar.className = 'picking';
+    bar.innerHTML = `<b>1枚目で、もう使ったラベルを押してください</b>（灰色になります・${n}枚）<button class="primary" id="pickDone">できた</button>`;
+    $('pickDone').onclick = ()=>{ picking = false; refresh(); };
+  }else{
+    bar.className = 'done';
+    bar.innerHTML = `1枚目は使ったところ（灰色 ${n}枚）をとばして印刷します。2枚目からは全部に印刷します。<button class="small" id="pickAgain">使ったところを選びなおす</button>`;
+    $('pickAgain').onclick = ()=>{ picking = true; closePop(); refresh(); };
+  }
+}
+document.querySelectorAll('input[name=sheet1]').forEach(r=>r.addEventListener('change', e=>{
+  S.partial = e.target.value==='part';
+  if(S.partial){ picking = true; closePop(); } else { picking = false; S.used = []; }
+  refresh();
+}));
 $('copies').addEventListener('input', e=>{ S.copies = Math.max(1, Math.min(99, +e.target.value||1)); renderPreview(); save(); });
 for(const k of ['dx','dy','sx','sy']){
   $(k).addEventListener('input', e=>{ const v = parseFloat(e.target.value); if(!isFinite(v)) return; S.adjust[S.presetId] = Object.assign(adj(), {[k]:v}); save(); });
