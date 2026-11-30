@@ -121,6 +121,7 @@ dialog textarea{width:100%;height:220px}
         <tr><td>D 上端から1段目まで</td><td><input type="number" step="0.1" data-k="marginT"> mm</td></tr>
         <tr><td>E 横のとなりまでの間隔</td><td><input type="number" step="0.1" data-k="pitchX"> mm <span class="hint">（1列目の左端→2列目の左端）</span></td></tr>
         <tr><td>F 縦のとなりまでの間隔</td><td><input type="number" step="0.1" data-k="pitchY"> mm <span class="hint">（1段目の上端→2段目の上端）</span></td></tr>
+        <tr><td>ラベルの枠線の太さ</td><td><input type="number" step="0.1" min="0" data-k="frame"> mm <span class="hint">（この線にかからないように字を入れます）</span></td></tr>
         <tr><td>文字を入れる高さ</td><td><input type="number" step="0.1" data-k="textH"> mm・折り目から <input type="number" step="0.1" data-k="textGap"> mm あける <span class="hint">（0 なら半分の面ぜんぶ）</span></td></tr>
         <tr><td>折り目</td><td><select data-k="fold"><option value="h">上下に折る（横の折り目）</option><option value="v">左右に折る（縦の折り目）</option><option value="none">折らない（1面だけ）</option></select></td></tr>
       </table>
@@ -182,8 +183,8 @@ dialog textarea{width:100%;height:220px}
       <label class="chk"><input type="checkbox" id="compress">長い文字は縮めて入れる</label>
       <label class="chk"><input type="checkbox" id="wrap">長い時は2行に分ける</label>
     </div>
-    <div class="row">ふちの余白 <input type="number" id="pad" min="0" max="8" step="0.1"> mm
-      <span class="hint">（色の枠にかからないように）</span></div>
+    <div class="row">枠線からの余白 <input type="number" id="pad" min="0" max="8" step="0.1"> mm
+      <span class="hint">（ラベルの色の枠線（1mm）から、上下左右これだけ離して字を入れる）</span></div>
     <div class="row" id="flipRow">
       <label class="chk"><input type="checkbox" id="backFlip">裏側の文字を逆さにする（折ったときに正しく読める）</label>
     </div>
@@ -322,7 +323,7 @@ const PRESETS = [
   {id:'ta-22', group:'hand', name:'タ-22', size:'大 27×34mm', count:'9片', sheetW:88, sheetH:110, cols:3, rows:3, labelW:27, labelH:34, marginL:1, marginT:2, pitchX:29, pitchY:36, fold:'h', textH:10, textGap:1.5, src:'measured'},
   {id:'ta-23', group:'hand', name:'タ-23', size:'特大 42×34mm', count:'6片', sheetW:88, sheetH:110, cols:2, rows:3, labelW:42, labelH:34, marginL:1, marginT:2, pitchX:44, pitchY:36, fold:'h', textH:10, textGap:1.5, src:'measured'},
 ];
-const DIM_KEYS = ['sheetW','sheetH','cols','rows','labelW','labelH','marginL','marginT','pitchX','pitchY','fold','textH','textGap'];
+const DIM_KEYS = ['sheetW','sheetH','cols','rows','labelW','labelH','marginL','marginT','pitchX','pitchY','fold','textH','textGap','frame'];
 const FONTS = {
   gothic:"'Yu Gothic','游ゴシック',YuGothic,'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP',Meiryo,sans-serif",
   mincho:"'Yu Mincho','游明朝',YuMincho,'Hiragino Mincho ProN','MS Mincho','Noto Serif JP',serif",
@@ -347,7 +348,7 @@ const STORE = 'tackindex.v1';
 
 /* ============ 状態 ============ */
 const DEFAULT_STATE = () => ({
-  fontReset:true,
+  fontReset:true, padV2:true,
   presetId:'ta-pc21',
   dimsEdits:{},      // 品番ごとに直した寸法
   adjust:{},         // 品番ごとのずれ補正 {dx,dy,sx,sy}
@@ -355,7 +356,7 @@ const DEFAULT_STATE = () => ({
   custom:[],         // 自分の品番
   labels:[{front:'安全管理',back:''},{front:'使用材料',back:''},{front:'出来形管理',back:''}],
   style:{font:'gothic', bold:true, color:'#000000', sizeMode:'auto', sizePt:12, dir:'v', align:'center',
-         compress:true, pad:1.5, vside:'r', backSame:true, backBlank:false, backFlip:true, swap:false},
+         compress:true, pad:1, vside:'r', backSame:true, backBlank:false, backFlip:true, swap:false},
   start:0, copies:1, zoom:1, showAll:false,
 });
 let S = load();
@@ -375,6 +376,7 @@ function merge(d,s){
   // ＭＳ Ｐゴシックを最初の書体にしていた版から、前の書体（ゴシック・太字）に戻す
   if(!s.fontReset){ if(o.style.font==='msp'){ o.style.font='gothic'; o.style.bold=true; } o.fontReset = true; }
   if(!FONTS[o.style.font]) o.style.font = 'gothic';
+  if(!s.padV2){ o.style.pad = 1; o.padV2 = true; }  // 「ふちの余白」を「枠線からの余白」に変えた
   if(!Array.isArray(o.labels)) o.labels = [];
   if(!Array.isArray(o.custom)) o.custom = [];
   return o;
@@ -390,6 +392,7 @@ function dims(){
   const o = {};
   for(const k of DIM_KEYS) o[k] = (e[k]!==undefined ? e[k] : p[k]);
   if(!(o.textH>0)) o.textH = 0; if(!(o.textGap>=0)) o.textGap = 0;
+  if(!(o.frame>=0)) o.frame = 1;   // ラベルのふちの色の枠線（太さ mm）
   return o;
 }
 function isA4Sheet(d){ return sheetPaperName(d)!==''; }
@@ -526,12 +529,13 @@ function effStyle(){
   const st = S.style;
   if(st.uniform===false) return st;
   const d = dims(), zs = textZones(slotRect(0,d), d, st);
+  const st0 = Object.assign({}, st, {pad:0});
   let m = 1e9;
   for(const l of S.labels){
     const f = (l.front||'').trim() ? l.front : '';
     const bk = st.backBlank ? '' : (st.backSame ? f : (l.back||''));
-    if(f.trim()) m = Math.min(m, textSVG(f, zs[0], 0, st, true)||1e9);
-    if(zs[1] && bk.trim()) m = Math.min(m, textSVG(bk, zs[1], 0, st, true)||1e9);
+    if(f.trim()) m = Math.min(m, textSVG(f, zs[0], 0, st0, true)||1e9);
+    if(zs[1] && bk.trim()) m = Math.min(m, textSVG(bk, zs[1], 0, st0, true)||1e9);
   }
   if(!(m < 1e8)) return st;
   return Object.assign({}, st, {sizeMode:'fixed', sizePt: m*72/25.4});
@@ -558,19 +562,28 @@ function pageCount(){
   return Math.max(1, Math.ceil((S.start + n)/perSheet()));
 }
 /* 文字を入れる範囲：折り目のそばの見えるところ（textH が 0 なら半分の面ぜんぶ） */
+/* 文字を入れる箱：ラベルの枠線（frame）＋枠線からの余白（st.pad）だけ内側。
+   折り目のあるラベルは、折り目のそばの見えるところ（折り目から textGap、高さ textH）に入れ、
+   その中でも上下に 0.5mm あける。返す箱の中いっぱいに文字を入れる（textSVG は pad 0 で呼ぶ） */
+const VIN = 0.5;
 function textZones(r, d, st){
+  const fr = Math.max(0, +d.frame||0), cl = Math.max(0, +st.pad||0), e = fr + cl;
   const hs = halves(r, d.fold);
-  if(hs.length===1 || !(d.textH>0)) return hs;
-  const pad = Math.max(0, +st.pad||0), g = +d.textGap||0, t = +d.textH;
+  const inset = z => ({x:z.x+e, y:z.y+e, w:Math.max(0.5, z.w-2*e), h:Math.max(0.5, z.h-2*e)});
+  if(hs.length===1) return [inset(hs[0])];
+  const g = +d.textGap||0, t = +d.textH||0;
   if(d.fold==='h'){
-    const f = r.y + r.h/2;
-    return [{x:r.x, y:f-g-t-pad, w:r.w, h:t+2*pad}, {x:r.x, y:f+g-pad, w:r.w, h:t+2*pad}];
+    const f = r.y + r.h/2, x = r.x+e, w = Math.max(0.5, r.w-2*e);
+    const top = t>0 ? Math.max(r.y+e, f-g-t) : r.y+e, bot = t>0 ? Math.min(r.y+r.h-e, f+g+t) : r.y+r.h-e;
+    return [{x, y:top+VIN, w, h:Math.max(0.5, (f-g)-top-2*VIN)}, {x, y:f+g+VIN, w, h:Math.max(0.5, bot-(f+g)-2*VIN)}];
   }
-  const f = r.x + r.w/2;
-  return [{x:f-g-t-pad, y:r.y, w:t+2*pad, h:r.h}, {x:f+g-pad, y:r.y, w:t+2*pad, h:r.h}];
+  const f = r.x + r.w/2, y = r.y+e, h = Math.max(0.5, r.h-2*e);
+  const lft = t>0 ? Math.max(r.x+e, f-g-t) : r.x+e, rgt = t>0 ? Math.min(r.x+r.w-e, f+g+t) : r.x+r.w-e;
+  return [{x:lft+VIN, y, w:Math.max(0.5, (f-g)-lft-2*VIN), h}, {x:f+g+VIN, y, w:Math.max(0.5, rgt-(f+g)-2*VIN), h}];
 }
 function labelSVG(l, r, d, st){
   const hs = textZones(r, d, st);
+  st = Object.assign({}, st, {pad:0});
   if(hs.length===1) return textSVG(l.front, hs[0], 0, st);
   let front = l.front||'', back = st.backBlank ? '' : (st.backSame ? front : (l.back||''));
   const [a,b] = st.swap ? [hs[1],hs[0]] : [hs[0],hs[1]];
@@ -604,7 +617,7 @@ function pageSVG(pi, mode){
       body += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="1.2" fill="${fillc}" stroke="${used?'#a9b0b8':'#3d7fd6'}" stroke-width="0.7"${l?` data-li="${S.labels.indexOf(l)}" style="cursor:pointer"`:''}/>`;
       if(d.fold==='h') body += `<line x1="${r.x}" y1="${r.y+r.h/2}" x2="${r.x+r.w}" y2="${r.y+r.h/2}" stroke="#9bb8df" stroke-width="0.25" stroke-dasharray="1 0.8" pointer-events="none"/>`;
       if(d.fold==='v') body += `<line x1="${r.x+r.w/2}" y1="${r.y}" x2="${r.x+r.w/2}" y2="${r.y+r.h}" stroke="#9bb8df" stroke-width="0.25" stroke-dasharray="1 0.8" pointer-events="none"/>`;
-      if(!used && d.textH>0 && d.fold!=='none') for(const z of textZones(r,d,{pad:0})) body += `<rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" fill="#f1f6fd" stroke="#c9daf2" stroke-width="0.2" pointer-events="none"/>`;
+      if(!used && d.textH>0 && d.fold!=='none') for(const z of textZones(r,d,st)) body += `<rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" fill="#f1f6fd" stroke="#c9daf2" stroke-width="0.2" pointer-events="none"/>`;
       if(used) body += `<text x="${r.x+r.w/2}" y="${r.y+r.h/2}" font-size="${Math.min(r.w,r.h)/5}" text-anchor="middle" dominant-baseline="central" fill="#8a929b" font-family="${esc(FONTS.gothic)}">使用済</text>`;
     }
     if(mode==='test'){
