@@ -2,7 +2,7 @@
   "name": "タックインデックス印刷",
   "short_name": "タックインデックス",
   "description": "コクヨのタックインデックスに文字を印刷するアプリ",
-  "id": "./",
+  "id": "/tack-index/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
