@@ -661,12 +661,10 @@ function pageSVG(pi, mode){
       const ed = gi===editG;
       // ラベル1枚：白、細い線
       body += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="0.8" fill="${used?'#e2e5e9':'#ffffff'}" stroke="${ed?'#e8590c':'#8c9aa8'}" stroke-width="${ed?0.9:0.25}" data-g="${gi}" style="cursor:pointer"/>`;
-      // 字を入れる窓のまわりの色の枠（実物と同じように青）
+      // 実物と同じように、上と下（表と裏）それぞれのふちに青い枠線
       if(!used){
-        const zs = textZones(r,d,st), fr = Math.max(0.2, +d.frame||1), k = Math.max(0,+st.pad||0) + fr/2;
-        const x0 = Math.min(...zs.map(z=>z.x))-k, y0 = Math.min(...zs.map(z=>z.y))-k - (zs.length>1&&d.fold==='h'?VIN:0);
-        const x1 = Math.max(...zs.map(z=>z.x+z.w))+k, y1 = Math.max(...zs.map(z=>z.y+z.h))+k + (zs.length>1&&d.fold==='h'?VIN:0);
-        body += `<rect x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" rx="0.6" fill="none" stroke="#2f72d6" stroke-width="${fr}" pointer-events="none"/>`;
+        const sw = 0.5;
+        for(const hf of halves(r, d.fold)) body += `<rect x="${hf.x+sw/2}" y="${hf.y+sw/2}" width="${hf.w-sw}" height="${hf.h-sw}" rx="0.5" fill="none" stroke="#2f72d6" stroke-width="${sw}" pointer-events="none"/>`;
       }
       if(d.fold==='h') body += `<line x1="${r.x}" y1="${r.y+r.h/2}" x2="${r.x+r.w}" y2="${r.y+r.h/2}" stroke="#9aa9b8" stroke-width="0.2" stroke-dasharray="1 0.8" pointer-events="none"/>`;
       if(d.fold==='v') body += `<line x1="${r.x+r.w/2}" y1="${r.y}" x2="${r.x+r.w/2}" y2="${r.y+r.h}" stroke="#9aa9b8" stroke-width="0.2" stroke-dasharray="1 0.8" pointer-events="none"/>`;
