@@ -89,6 +89,7 @@ table.dims td:first-child{color:var(--sub)}
 #pickBar{max-width:640px;margin:0 auto 12px;padding:8px 12px;border-radius:10px;font-size:14px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
 #pickBar.picking{background:#fff4e6;border:2px solid #e8590c}
 #pickBar.done{background:#eef3fa;border:1px solid #c9daf2}
+#btnPick.on{background:#e8590c;color:#fff;border-color:#e8590c;font-weight:700}
 dialog{border:none;border-radius:14px;padding:18px 20px;max-width:640px;width:calc(100% - 32px);box-shadow:0 10px 40px rgba(0,0,0,.3)}
 dialog::backdrop{background:rgba(20,30,45,.45)}
 dialog h3{margin:0 0 10px}
@@ -204,13 +205,9 @@ dialog textarea{width:100%;height:220px}
     <h2><span class="no">4</span>印刷</h2>
     <div id="paperBox">
       <div class="row">紙
-        <select id="paperSize" style="max-width:190px"></select>
-        <span id="orientBox">
-          <label class="chk"><input type="radio" name="orient" value="p">縦</label>
-          <label class="chk"><input type="radio" name="orient" value="l">横</label>
-        </span>
+        <select id="paperSize"></select> <span class="hint" id="paperSizeMM"></span>
       </div>
-      <div class="row" id="customRow">紙の大きさ 横 <input type="number" id="paperW" step="0.5" min="50" max="330"> × 縦 <input type="number" id="paperH" step="0.5" min="50" max="500"> mm</div>
+      <div class="row" id="customRow">横 <input type="number" id="paperW" step="0.5" min="50" max="330"> × 縦 <input type="number" id="paperH" step="0.5" min="50" max="500"> mm</div>
       <div class="hint" id="paperHint"></div>
       <details id="carrierRow"><summary>シートの貼り方・位置</summary>
         <div class="hint">テスト印刷に出る点線の枠にシートを貼ってから印刷します。</div>
@@ -249,8 +246,7 @@ dialog textarea{width:100%;height:220px}
 </div>
 <div id="view">
   <div id="zoombar">
-    <span>1枚目のシート</span>
-    <span class="seg"><label><input type="radio" name="sheet1" value="new"><span>新しいシート</span></label><label><input type="radio" name="sheet1" value="part"><span>使いかけ</span></label></span>
+    <button id="btnPick">使用済みのラベルを選ぶ</button>
     <span id="summary"></span>
     <span class="zoom"><button class="small" id="zoomOut">－</button><span id="zoomVal"></span><button class="small" id="zoomIn">＋</button></span>
   </div>
@@ -303,7 +299,7 @@ dialog textarea{width:100%;height:220px}
     <li><b>品番</b>：袋の品番（タ-PC21、タ-22 など）と同じものを押す。色ちがいも同じ。</li>
     <li><b>文字</b>：右のラベルを押すと、その場で打てます（Enter で次のラベル）。Excel から貼るときは「まとめて入力・貼り付け」、番号だけなら「連番を作る」。</li>
     <li><b>見た目</b>：縦書き／横書きをえらぶ。字の大きさはふつう「自動」のまま。</li>
-    <li><b>使いかけのシート</b>：右上の「1枚目のシート」で「使いかけ」を押し、1枚目のもう使ったラベルを押して灰色にして「できた」。灰色のところはとばし、2枚目からは全部に印刷します。</li>
+    <li><b>使いかけのシート</b>：プレビューの上の「使用済みのラベルを選ぶ」を押し、1枚目のもう使ったラベルを押して灰色にして「選び終える」。灰色のところはとばし、2枚目からは全部に印刷します。</li>
     <li><b>印刷</b>：はじめての品番は「テスト印刷」で普通の紙に枠だけ出し、シートに重ねて確かめる。ずれていたら「ずれを直す」に mm で入れる（一度合わせれば覚えています）。</li>
     <li>印刷画面では、用紙サイズをアプリに出ているものにし、倍率 100%・余白なしにする。</li>
   </ol>
@@ -335,15 +331,10 @@ const FONTS = {
 };
 const A4 = {w:210, h:297};
 const PAPERS = [
-  {id:'a4', name:'A4', w:210, h:297},
-  {id:'b5', name:'B5', w:182, h:257},
-  {id:'a5', name:'A5', w:148, h:210},
   {id:'hagaki', name:'はがき', w:100, h:148},
-  {id:'2l', name:'2L判', w:127, h:178},
-  {id:'kg', name:'KG（六切）', w:102, h:152},
   {id:'l', name:'L判', w:89, h:127},
-  {id:'sheet', name:'シートと同じ大きさ（シートをそのまま入れる）'},
-  {id:'custom', name:'ほかの大きさ（mm で入れる）'},
+  {id:'sheet', name:'シートと同じ大きさ'},
+  {id:'custom', name:'大きさを指定'},
 ];
 const EDGE = 3; // プリンタが印刷できない紙のふち（目安）
 const STORE = 'tackindex.v1';
@@ -379,8 +370,8 @@ function merge(d,s){
   if(!FONTS[o.style.font]) o.style.font = 'gothic';
   if(!s.padV2){ o.style.pad = 1; o.padV2 = true; }
   if(!Array.isArray(s.used)){ o.used = []; for(let i=0;i<(s.start|0);i++) o.used.push(i); }
-  if(o.partial===undefined) o.partial = o.used.length>0;
-  if(!o.partial) o.used = [];
+  if(s.partial===false) o.used = [];
+  delete o.partial;
   if(!s.flipV2){ o.style.backFlip = o.style.dir==='h'; o.flipV2 = true; }  // 横書きは逆さ・縦書きは逆さにしない  // 「ふちの余白」を「枠線からの余白」に変えた
   if(!Array.isArray(o.labels)) o.labels = [];
   if(!Array.isArray(o.custom)) o.custom = [];
@@ -410,9 +401,10 @@ function adj(){ return Object.assign({dx:0,dy:0,sx:100,sy:100}, S.adjust[S.prese
 function paper(){
   const d=dims();
   const fitsHagaki = d.sheetW<=100 && d.sheetH<=148;
-  const p = Object.assign({size: isA4Sheet(d)?'sheet':(fitsHagaki?'hagaki':'a4'), orient:'p', cw:100, ch:148, carrierX:null, carrierY:null}, S.paper[S.presetId]||{});
-  if(!PAPERS.some(x=>x.id===p.size)) p.size = 'a4';
-  if(isA4Sheet(d)){ p.size='sheet'; p.orient='p'; }
+  const p = Object.assign({size: isA4Sheet(d)?'sheet':(fitsHagaki?'hagaki':'custom'), orient:'p', cw:100, ch:148, carrierX:null, carrierY:null}, S.paper[S.presetId]||{});
+  if(!PAPERS.some(x=>x.id===p.size)) p.size = fitsHagaki ? 'hagaki' : 'custom';
+  p.orient = 'p';
+  if(isA4Sheet(d)){ p.size='sheet'; }
   return p;
 }
 /* 紙の大きさと、紙の上のシートの位置 */
@@ -671,7 +663,7 @@ function pageSVG(pi, mode){
       if(d.fold==='h') body += `<line x1="${r.x}" y1="${r.y+r.h/2}" x2="${r.x+r.w}" y2="${r.y+r.h/2}" stroke="#9bb8df" stroke-width="0.25" stroke-dasharray="1 0.8" pointer-events="none"/>`;
       if(d.fold==='v') body += `<line x1="${r.x+r.w/2}" y1="${r.y}" x2="${r.x+r.w/2}" y2="${r.y+r.h}" stroke="#9bb8df" stroke-width="0.25" stroke-dasharray="1 0.8" pointer-events="none"/>`;
       if(!used && d.textH>0 && d.fold!=='none') for(const z of textZones(r,d,st)) body += `<rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" fill="#f1f6fd" stroke="#c9daf2" stroke-width="0.2" pointer-events="none"/>`;
-      if(used) body += `<text x="${r.x+r.w/2}" y="${r.y+r.h/2}" font-size="${Math.min(r.w,r.h)/5}" text-anchor="middle" dominant-baseline="central" fill="#6c757d" font-family="${esc(FONTS.gothic)}" pointer-events="none">使った</text>`;
+      if(used) body += `<text x="${r.x+r.w/2}" y="${r.y+r.h/2}" font-size="${Math.min(r.w,r.h)/5}" text-anchor="middle" dominant-baseline="central" fill="#6c757d" font-family="${esc(FONTS.gothic)}" pointer-events="none">使用済み</text>`;
     }
     if(mode==='test'){
       body += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="#000" stroke-width="0.2"/>`;
@@ -799,10 +791,10 @@ function renderPrintBox(){
   $('copies').value = S.copies;
   $('dx').value = a.dx; $('dy').value = a.dy; $('sx').value = a.sx; $('sy').value = a.sy;
   const a4 = isA4Sheet(d), G = paperGeom();
-  $('paperSize').innerHTML = PAPERS.map(x=>`<option value="${x.id}">${x.name}${x.w?`（${x.w}×${x.h}mm）`:''}</option>`).join('');
+  $('paperSize').innerHTML = PAPERS.map(x=>`<option value="${x.id}">${x.name}</option>`).join('');
   $('paperSize').value = pp.size; $('paperSize').disabled = a4;
   $('paperSize').parentElement.style.display = a4 ? 'none' : '';
-  $('orientBox').style.display = (a4 || pp.size==='sheet' || pp.size==='custom') ? 'none' : '';
+  $('paperSizeMM').textContent = `${G.w}×${G.h}mm`;
   document.querySelectorAll('input[name=orient]').forEach(r=>r.checked = r.value===pp.orient);
   $('customRow').style.display = pp.size==='custom' ? '' : 'none';
   $('paperW').value = pp.cw; $('paperH').value = pp.ch;
@@ -811,14 +803,14 @@ function renderPrintBox(){
   if(document.activeElement!==$('carrierY')) $('carrierY').value = G.oy;
   $('paperHint').innerHTML = a4 ? ''
     : G.onPaper ? ''
-    : `プリンタの用紙サイズを ${d.sheetW}×${d.sheetH}mm（ユーザー定義）にする`;
+    : `プリンタの用紙を ${d.sheetW}×${d.sheetH}mm（ユーザー定義サイズ）にします`;
   // 注意：紙からはみ出す・ふちに近い
   const warns = [];
   const over = G.onPaper && (G.ox < 0 || G.oy < 0 || G.ox + d.sheetW > G.w + 0.01 || G.oy + d.sheetH > G.h + 0.01);
-  if(over) warns.push('シートが紙からはみ出します。大きい紙にするか、貼る位置を直してください。');
+  if(over) warns.push('シートが紙からはみ出します。はがきなど大きい紙にしてください。');
   let minE = 1e9;
   for(let s2=0;s2<per;s2++){ const r = slotRect(s2,d); minE = Math.min(minE, G.ox+r.x, G.oy+r.y, G.w-(G.ox+r.x+r.w), G.h-(G.oy+r.y+r.h)); }
-  if(!over && minE < EDGE + Math.max(0,+S.style.pad||0)) warns.push(`紙のふちから ${Math.max(0,minE).toFixed(1)}mm のところにラベルがあります。プリンタはふち 3mm くらいを印刷できないので、ふち近くの字が欠けることがあります。`);
+  if(!over && minE < EDGE + Math.max(0,+S.style.pad||0)) warns.push(`ラベルが紙のふちに近く（${Math.max(0,minE).toFixed(1)}mm）、ふちの字が欠けることがあります。はがきに貼る方法がおすすめです。`);
   $('paperWarn').innerHTML = warns.join('<br>');
   const sizeName = a4 ? sheetPaperName(d) : pp.size==='custom' ? `ユーザー定義 ${G.w}×${G.h}mm` : pp.size==='sheet' ? `ユーザー定義 ${G.w}×${G.h}mm` : `${PAPERS.find(x=>x.id===pp.size).name}${pp.orient==='l'&&!a4?'・横向き':''}`;
   $('phSize').textContent = sizeName;
@@ -848,7 +840,7 @@ function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('on'
 
 $('presetList').addEventListener('click', e=>{
   const b = e.target.closest('[data-pid]'); if(!b) return;
-  S.presetId = b.dataset.pid; S.used = []; S.partial = false; picking = false; closePop(); renderAll();
+  S.presetId = b.dataset.pid; S.used = []; picking = false; closePop(); renderAll();
 });
 $('dimsBox').addEventListener('input', e=>{
   const k = e.target.dataset.k; if(!k) return;
@@ -951,8 +943,8 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape' && editG>=0) close
 $('pages').addEventListener('click', e=>{
   const r = e.target.closest('[data-g]'); if(!r) return;
   const g = +r.dataset.g, per = perSheet();
-  if(picking){ if(g < per) toggleUsed(g); else toast('使ったところは1枚目だけ選べます'); return; }
-  if(g < per && usedSet().has(g)){ toast('灰色は使ったところです。上の「使ったところを選びなおす」で変えられます'); return; }
+  if(picking){ if(g < per) toggleUsed(g); else toast('使用済みは1枚目だけ選べます'); return; }
+  if(g < per && usedSet().has(g)){ toast('灰色は使用済みです。上の「使用済みのラベルを選ぶ」で変えられます'); return; }
   openPop(g);
 });
 
@@ -975,25 +967,19 @@ function toggleUsed(i){
   S.used = [...u].sort((a,b)=>a-b); refresh();
 }
 function renderSheet1(){
-  const part = !!S.partial, n = usedSet().size, bar = $('pickBar');
-  document.querySelectorAll('input[name=sheet1]').forEach(r=>r.checked = r.value===(part?'part':'new'));
-  if(!part){ bar.hidden = true; return; }
-  bar.hidden = false;
+  const n = usedSet().size, bar = $('pickBar');
+  $('btnPick').classList.toggle('on', picking);
+  $('btnPick').textContent = picking ? '選び終える' : '使用済みのラベルを選ぶ';
   if(picking){
-    bar.className = 'picking';
-    bar.innerHTML = `<b>1枚目で、もう使ったラベルを押してください</b>（灰色になります・${n}枚）<button class="primary" id="pickDone">できた</button>`;
-    $('pickDone').onclick = ()=>{ picking = false; refresh(); };
-  }else{
-    bar.className = 'done';
-    bar.innerHTML = `1枚目は使ったところ（灰色 ${n}枚）をとばして印刷します。2枚目からは全部に印刷します。<button class="small" id="pickAgain">使ったところを選びなおす</button>`;
-    $('pickAgain').onclick = ()=>{ picking = true; closePop(); refresh(); };
-  }
+    bar.hidden = false; bar.className = 'picking';
+    bar.innerHTML = `<span>1枚目のシートで、<b>もう使ったラベル</b>を押してください。灰色のところはとばして印刷します（いま ${n}枚）</span>`;
+  }else if(n){
+    bar.hidden = false; bar.className = 'done';
+    bar.innerHTML = `<span>1枚目は使用済みの ${n}枚をとばして印刷します（2枚目からは全部）</span><button class="small" id="pickClear">使用済みを解除</button>`;
+    $('pickClear').onclick = ()=>{ S.used = []; refresh(); };
+  }else bar.hidden = true;
 }
-document.querySelectorAll('input[name=sheet1]').forEach(r=>r.addEventListener('change', e=>{
-  S.partial = e.target.value==='part';
-  if(S.partial){ picking = true; closePop(); } else { picking = false; S.used = []; }
-  refresh();
-}));
+$('btnPick').onclick = ()=>{ picking = !picking; if(picking) closePop(); refresh(); };
 $('copies').addEventListener('input', e=>{ S.copies = Math.max(1, Math.min(99, +e.target.value||1)); renderPreview(); save(); });
 for(const k of ['dx','dy','sx','sy']){
   $(k).addEventListener('input', e=>{ const v = parseFloat(e.target.value); if(!isFinite(v)) return; S.adjust[S.presetId] = Object.assign(adj(), {[k]:v}); save(); });
