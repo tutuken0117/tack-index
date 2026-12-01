@@ -182,11 +182,10 @@ dialog textarea{width:100%;height:220px}
     <div class="row">
       <button class="small" id="btnSeq">連番を作る</button>
       <button class="small danger" id="btnClear">全部消す</button>
-      <span id="backBox">裏の文字 <select id="backMode"><option value="same">表と同じ</option><option value="blank">なし</option><option value="diff">別の文字</option></select></span>
+      <span id="backBox">裏の文字 <select id="backMode"><option value="same">表と同じ</option><option value="blank">なし</option><option value="diff">別の文字</option><option value="seq">続けて（表・裏・表…）</option></select></span>
     </div>
     <details id="bulkBox"><summary>まとめて入力・貼り付け</summary>
       <div class="hint">1行に1枚。空の行はそのラベルを空けます。<span id="textHint"></span></div>
-      <div class="row"><button class="small" id="btnBackNext">裏にも続けて入れる（表・裏・表・裏…）</button></div>
       <textarea id="labelText" spellcheck="false" placeholder="Excel から貼り付けてもOK&#10;安全管理&#10;使用材料&#10;出来形管理"></textarea>
     </details>
   </section>
@@ -619,7 +618,7 @@ function effStyle(stIn){
   const d = dims(), zs = textZones(slotRect(0,d), d, st);
   const st0 = Object.assign({}, st, {pad:0});
   let m = 1e9;
-  for(const l of S.labels){
+  for(const l of shownLabels()){
     const f = (l.front||'').trim() ? l.front : '';
     const stc = Object.assign({}, st0, {circle:!!(l.circle || st.circleAll)});
     const bk = st.backBlank ? '' : (st.backSame ? f : (l.back||''));
@@ -645,8 +644,16 @@ function baseList(){
   let n = S.labels.length; while(n>0 && isBlank(S.labels[n-1])) n--;
   return S.labels.slice(0, n);
 }
+/* 印刷するラベルの並び（続けてのときは、入れた文字を2つずつ表・裏の組に） */
+function shownLabels(){
+  const list = baseList();
+  if(!S.style.backSeq) return list;
+  const out = [];
+  for(let i=0;i<list.length;i+=2) out.push({front:list[i].front||'', back:(list[i+1]||{}).front||'', _i:i});
+  return out;
+}
 function expandedLabels(){
-  const out=[], list = baseList(), k = Math.max(1, S.copies|0);
+  const out=[], list = shownLabels(), k = Math.max(1, S.copies|0);
   for(let i=0;i<k;i++) list.forEach(l=>out.push(l));
   return out;
 }
@@ -846,7 +853,7 @@ function renderDims(){
   $('dimsFig').innerHTML = s+'</svg>';
 }
 function labelsToText(){
-  const diff = !S.style.backSame && !S.style.backBlank;
+  const diff = !S.style.backSame && !S.style.backBlank && !S.style.backSeq;
   return baseList()
     .map(l=>(l.front||'').replace(/\n/g,'／') + (diff && (l.back||'').trim() ? '｜'+(l.back||'').replace(/\n/g,'／') : '')).join('\n');
 }
@@ -863,9 +870,9 @@ function renderLabels(){
   const ta = $('labelText');
   if(document.activeElement!==ta) ta.value = labelsToText();
   $('backBox').style.display = d.fold==='none' ? 'none' : '';
-  $('backMode').value = st.backBlank ? 'blank' : st.backSame ? 'same' : 'diff';
-  $('textHint').textContent = (!st.backSame && !st.backBlank && d.fold!=='none') ? '／で改行、｜のあとが裏の文字。' : '／でラベルの中で改行。';
-  $('labelCount').textContent = `${S.labels.filter(l=>!isBlank(l)).length} 枚`;
+  $('backMode').value = st.backSeq ? 'seq' : st.backBlank ? 'blank' : st.backSame ? 'same' : 'diff';
+  $('textHint').textContent = st.backSeq ? '1行目が1枚目の表、2行目が1枚目の裏…と続けて入ります。／で改行。' : (!st.backSame && !st.backBlank && d.fold!=='none') ? '／で改行、｜のあとが裏の文字。' : '／でラベルの中で改行。';
+  $('labelCount').textContent = `${shownLabels().filter(l=>!isBlank(l)).length} 枚`;
 }
 function renderStyle(){
   const st = S.style, d = dims();
@@ -976,29 +983,20 @@ $('btnDelPreset').onclick = ()=>{
 // 文字（1行に1枚）
 $('labelText').addEventListener('input', e=>{
   S.labels = textToLabels(e.target.value);
-  if(S.labels.some(l=>l.back) && S.style.backSame){ S.style.backSame=false; S.style.backBlank=false; $('backMode').value='diff'; }
-  $('labelCount').textContent = `${S.labels.filter(l=>!isBlank(l)).length} 枚`;
+  if(!S.style.backSeq && S.labels.some(l=>l.back) && S.style.backSame){ S.style.backSame=false; S.style.backBlank=false; $('backMode').value='diff'; }
+  $('labelCount').textContent = `${shownLabels().filter(l=>!isBlank(l)).length} 枚`;
   refresh();
 });
 $('labelText').addEventListener('blur', ()=>renderLabels());
 $('backMode').addEventListener('change', e=>{
-  const v = e.target.value; S.style.backSame = v==='same'; S.style.backBlank = v==='blank';
+  const v = e.target.value; S.style.backSame = v==='same'; S.style.backBlank = v==='blank'; S.style.backSeq = v==='seq';
   renderLabels(); refresh();
 });
-$('btnBackNext').onclick = ()=>{
-  // 入れた文字を順に、1枚目の表・1枚目の裏・2枚目の表・2枚目の裏…に入れる
-  const items = baseList().map(l=>l.front||'');
-  if(!items.length) return;
-  const out = [];
-  for(let i=0;i<items.length;i+=2) out.push({front:items[i], back:items[i+1]||''});
-  S.labels = out; S.style.backSame = false; S.style.backBlank = false;
-  renderLabels(); refresh(); toast(`表と裏に続けて入れました（${items.length}個 → ${out.length}枚）`);
-};
 $('btnClear').onclick = ()=>{ if(!confirm('入れた文字を全部消しますか？')) return; S.labels=[]; renderLabels(); refresh(); };
 // ===== プレビューで直接打つ =====
 let editG = -1;
-function editIndex(k){  // わりあて番号 k → S.labels の番号
-  const n = baseList().length, c = Math.max(1, S.copies|0);
+function editIndex(k){  // わりあて番号 k → 表示上のラベルの番号
+  const n = shownLabels().length, c = Math.max(1, S.copies|0);
   if(c>1) return k < n*c ? k % n : n + (k - n*c);
   return k;
 }
@@ -1008,11 +1006,12 @@ function openPop(g){
   const pop = $('pop'); pop.hidden = false;
   const isUsed = k===null;
   $('popTitle').textContent = `${Math.floor(g/per)+1}枚目の ${g%per+1}番目` + (isUsed ? '（使用済み）' : '');
-  const diff = !S.style.backSame && !S.style.backBlank && dims().fold!=='none';
+  const diff = !S.style.backSame && !S.style.backBlank && dims().fold!=='none';  // 別の文字・続けて
   $('popFront').style.display = isUsed ? 'none' : ''; $('popDel').style.display = isUsed ? 'none' : '';
   $('popBack').style.display = (!isUsed && diff) ? '' : 'none';
   if(!isUsed){
-    const l = S.labels[editIndex(k)] || {};
+    const i = editIndex(k);
+    const l = S.style.backSeq ? {front:(S.labels[2*i]||{}).front, back:(S.labels[2*i+1]||{}).front} : (S.labels[i] || {});
     $('popFront').value = (l.front||'').replace(/\n/g,'／'); $('popBack').value = (l.back||'').replace(/\n/g,'／');
   }
   placePop();
@@ -1032,8 +1031,10 @@ function closePop(){ editG = -1; $('pop').hidden = true; renderPreview(); }
 function setLabel(field, v){
   const k = slotK(editG); if(k===null) return;
   const i = editIndex(k);
-  while(S.labels.length <= i) S.labels.push({front:'', back:''});
-  S.labels[i][field] = v.replace(/／/g,'\n');
+  let j = i, f = field;
+  if(S.style.backSeq){ j = 2*i + (field==='back' ? 1 : 0); f = 'front'; }  // 続けて：表・裏は並びの中の2つ
+  while(S.labels.length <= j) S.labels.push({front:'', back:''});
+  S.labels[j][f] = v.replace(/／/g,'\n');
   renderLabels(); renderPreview(); placePop(); save();
 }
 function stepPop(dir){
