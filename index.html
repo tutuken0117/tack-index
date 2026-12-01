@@ -103,6 +103,9 @@ dialog textarea{width:100%;height:220px}
 .measure svg text{font-size:3px}
 #printArea{display:none}
 .tip{font-size:12.5px;color:var(--accent);margin:-2px 0 2px}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;font-size:13px;border-radius:14px;margin-right:2px}
+.chip i{display:inline-block;width:12px;height:12px;border-radius:50%}
+.chip.on{border-color:var(--accent);background:var(--accent2);font-weight:700}
 .stepper{display:inline-flex;align-items:center;gap:2px}
 #sizePt{-moz-appearance:textfield;text-align:center}
 #sizePt::-webkit-outer-spin-button,#sizePt::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
@@ -137,7 +140,7 @@ dialog textarea{width:100%;height:220px}
     <div id="presetList"></div>
     <div class="hint" id="presetNote"></div>
     <details id="dimsBox">
-      <summary>寸法を直す</summary>
+      <summary>この品番の寸法</summary>
       <div class="hint" style="margin-top:6px">シートの左上の角から mm で測って、下の図の <b>A〜F</b> を入れます。直した値はこの品番に覚えておきます。</div>
       <div id="dimsFig"></div>
       <table class="dims">
@@ -152,12 +155,10 @@ dialog textarea{width:100%;height:220px}
         <tr><td>字の窓 高さ</td><td><input type="number" step="0.1" data-k="textH"> mm・折り目から <input type="number" step="0.1" data-k="textGap"> mm</td></tr>
         <tr><td>字の窓 左右</td><td>ラベルの端から <input type="number" step="0.1" min="0" data-k="side"> mm</td></tr>
         <tr><td>窓の枠線</td><td>太さ <input type="number" step="0.1" min="0" data-k="frame"> mm</td></tr>
-        <tr><td>折り目</td><td><select data-k="fold"><option value="h">上下に折る</option><option value="v">左右に折る</option><option value="none">折らない</option></select></td></tr>
       </table>
       <div class="row">
-        <button class="small" id="btnResetDims">初期値に戻す</button>
-        <button class="small" id="btnSavePreset">自分の品番として保存</button>
-        <button class="small danger" id="btnDelPreset" hidden>この品番を消す</button>
+        <button class="small" id="btnRenamePreset">名前を変える</button>
+        <button class="small danger" id="btnDelPreset">この品番を消す</button>
       </div>
     </details>
   </section>
@@ -172,6 +173,7 @@ dialog textarea{width:100%;height:220px}
     </div>
     <details id="bulkBox"><summary>まとめて入力・貼り付け</summary>
       <div class="hint">1行に1枚。空の行はそのラベルを空けます。<span id="textHint"></span></div>
+      <div class="row"><button class="small" id="btnBackNext">裏に次のラベルの文字を入れる</button></div>
       <textarea id="labelText" spellcheck="false" placeholder="Excel から貼り付けてもOK&#10;安全管理&#10;使用材料&#10;出来形管理"></textarea>
     </details>
   </section>
@@ -203,7 +205,8 @@ dialog textarea{width:100%;height:220px}
       <div class="row">枠とのすき間 <input type="number" id="pad" min="0" max="8" step="0.1"> mm
         <span id="vsideBox">読む向き <select id="vside"><option value="r">右に回す</option><option value="l">左に回す</option></select></span>
         <span id="alignBox">そろえ <select id="align"><option value="center">中央</option><option value="left">左</option><option value="right">右</option></select></span>
-        色 <input type="color" id="color" style="width:36px;padding:1px"></div>
+        </div>
+      <div class="row">色 <span id="colorChips"></span> <input type="color" id="color" title="ほかの色" style="width:32px;padding:1px"></div>
       <div class="row" id="flipRow"><label class="chk"><input type="checkbox" id="backFlip">裏を逆さにする</label>
         <label class="chk"><input type="checkbox" id="swap">表と裏を入れかえる</label></div>
     </details>
@@ -360,12 +363,13 @@ const PAPERS = [
   {id:'sheet', name:'シートと同じ大きさ'},
   {id:'custom', name:'大きさを指定'},
 ];
+const COLORS = [['#000000','黒'],['#d32f2f','赤'],['#1f5fae','青'],['#2e7d32','緑'],['#6d4c41','茶']];
 const EDGE = 3; // プリンタが印刷できない紙のふち（目安）
 const STORE = 'tackindex.v1';
 
 /* ============ 状態 ============ */
 const DEFAULT_STATE = () => ({
-  fontReset:true, padV2:true, flipV2:true,
+  fontReset:true, padV2:true, padV3:true, flipV2:true,
   presetId:'ta-pc21',
   dimsEdits:{},      // 品番ごとに直した寸法
   adjust:{},         // 品番ごとのずれ補正 {dx,dy,sx,sy}
@@ -373,7 +377,7 @@ const DEFAULT_STATE = () => ({
   custom:[],         // 自分の品番
   labels:[{front:'安全管理',back:''},{front:'使用材料',back:''},{front:'出来形管理',back:''}],
   style:{font:'gothic', bold:true, color:'#000000', sizeMode:'auto', sizePt:12, dir:'v', align:'center',
-         compress:true, pad:1, vside:'r', backSame:true, backBlank:false, backFlip:false, swap:false, circleAll:false},
+         compress:true, pad:0.7, vside:'r', backSame:true, backBlank:false, backFlip:false, swap:false, circleAll:false},
   used:[], copies:1, zoom:1,
 });
 let S = load();
@@ -394,6 +398,7 @@ function merge(d,s){
   if(!s.fontReset){ if(o.style.font==='msp'){ o.style.font='gothic'; o.style.bold=true; } o.fontReset = true; }
   if(!FONTS[o.style.font]) o.style.font = 'gothic';
   if(!s.padV2){ o.style.pad = 1; o.padV2 = true; }
+  if(!s.padV3){ if(+o.style.pad===1) o.style.pad = 0.7; o.padV3 = true; }
   if(!Array.isArray(s.used)){ o.used = []; for(let i=0;i<(s.start|0);i++) o.used.push(i); }
   if(s.partial===false) o.used = [];
   delete o.partial;
@@ -409,7 +414,7 @@ function allPresets(){ return PRESETS.concat(S.custom); }
 function curPreset(){ return allPresets().find(p=>p.id===S.presetId) || PRESETS[1]; }
 function dims(){
   const p = curPreset();
-  const e = S.dimsEdits[p.id]||{};
+  const e = (p.group==='custom' ? S.dimsEdits[p.id] : null)||{};  // 登録ずみの品番は寸法固定
   const o = {};
   for(const k of DIM_KEYS) o[k] = (e[k]!==undefined ? e[k] : p[k]);
   if(!(o.textH>0)) o.textH = 0; if(!(o.textGap>=0)) o.textGap = 0;
@@ -778,13 +783,13 @@ function renderPresets(){
     }
     h += '</div>';
   }
+  h += `<div class="row" style="margin-top:4px"><button class="small" id="btnNewPreset">＋ 新しいラベルを登録</button></div>`;
   $('presetList').innerHTML = h;
+  $('btnNewPreset').onclick = newPreset;
   const p = curPreset();
-  const edited = S.dimsEdits[p.id] && Object.keys(S.dimsEdits[p.id]).length;
-  $('presetNote').innerHTML =
-    edited ? '<span style="color:var(--ok)">寸法を直した値で印刷します</span>' : '';
-  $('presetNote').style.display = edited ? '' : 'none';
-  $('btnDelPreset').hidden = (p.group||'custom')!=='custom';
+  $('presetNote').style.display = 'none';
+  const custom = (p.group||'custom')==='custom';
+  $('dimsBox').style.display = custom ? '' : 'none';
 }
 function renderDims(){
   const d = dims();
@@ -830,6 +835,7 @@ function renderLabels(){
 }
 function renderStyle(){
   const st = S.style, d = dims();
+  $('colorChips').innerHTML = COLORS.map(([c,n])=>`<button class="chip${st.color.toLowerCase()===c?' on':''}" data-color="${c}" title="${n}"><i style="background:${c}"></i>${n}</button>`).join('');
   $('font').value = st.font; $('bold').checked = st.bold; $('color').value = st.color;
   if(document.activeElement!==$('sizePt')) $('sizePt').value = st.sizeMode==='fixed' ? st.sizePt : '';
   updateAutoSize();
@@ -903,19 +909,25 @@ $('dimsBox').addEventListener('input', e=>{
   const k = e.target.dataset.k; if(!k) return;
   let v = e.target.value;
   if(k!=='fold'){ v = parseFloat(v); if(!isFinite(v)) return; if(k==='cols'||k==='rows') v = Math.max(1, Math.min(30, Math.round(v))); }
-  const p = curPreset();
-  const e2 = S.dimsEdits[p.id] = S.dimsEdits[p.id]||{};
-  if(p[k] === v) delete e2[k]; else e2[k] = v;
+  const p = curPreset(); if(p.group!=='custom') return;
+  delete (S.dimsEdits[p.id]||{})[k];
+  p[k] = v; p.size = `${p.labelW}×${p.labelH}mm`; p.count = `${p.cols*p.rows}片`;
   renderPresets(); renderDims(); renderLabels(); renderStyle(); refresh();
 });
-$('btnResetDims').onclick = ()=>{ delete S.dimsEdits[S.presetId]; renderAll(); toast('初期値に戻しました'); };
-$('btnSavePreset').onclick = ()=>{
-  const name = prompt('自分の品番の名前（例：タ-PC21 会社用）', curPreset().name+' (調整済)');
+function newPreset(){
+  const name = prompt('新しいラベルの名前（袋の品番など。例：タ-24）', '');
   if(!name) return;
-  const d = dims(), id = 'custom-'+Date.now().toString(36);
-  S.custom.push(Object.assign({id, group:'custom', name, size:`${d.labelW}×${d.labelH}mm`, count:`${d.cols*d.rows}面`}, d));
-  S.adjust[id] = adj(); S.paper[id] = paper();
-  S.presetId = id; renderAll(); toast('保存しました');
+  const base = dims(), id = 'custom-'+Date.now().toString(36);
+  S.custom.push(Object.assign({id, group:'custom', name, size:`${base.labelW}×${base.labelH}mm`, count:`${base.cols*base.rows}片`}, base));
+  S.adjust[id] = {dx:0,dy:0,sx:100,sy:100}; S.used = [];
+  S.presetId = id; renderAll();
+  $('dimsBox').open = true;
+  toast('いまの品番の寸法を写しました。実物を測って直してください');
+}
+$('btnRenamePreset').onclick = ()=>{
+  const p = curPreset(); if(p.group!=='custom') return;
+  const name = prompt('名前', p.name); if(!name) return;
+  p.name = name; renderAll();
 };
 $('btnDelPreset').onclick = ()=>{
   const p = curPreset(); if(!confirm(`「${p.name}」を消しますか？`)) return;
@@ -935,6 +947,12 @@ $('backMode').addEventListener('change', e=>{
   const v = e.target.value; S.style.backSame = v==='same'; S.style.backBlank = v==='blank';
   renderLabels(); refresh();
 });
+$('btnBackNext').onclick = ()=>{
+  const list = baseList(); if(!list.length) return;
+  list.forEach((l,i)=>{ l.back = i+1 < list.length ? (list[i+1].front||'') : ''; });
+  S.labels = list; S.style.backSame = false; S.style.backBlank = false;
+  renderLabels(); refresh(); toast('裏に次のラベルの文字を入れました（最後の1枚の裏は空白）');
+};
 $('btnClear').onclick = ()=>{ if(!confirm('入れた文字を全部消しますか？')) return; S.labels=[]; renderLabels(); refresh(); };
 // ===== プレビューで直接打つ =====
 let editG = -1;
@@ -1008,6 +1026,7 @@ $('pages').addEventListener('click', e=>{
 
 // 見た目
 const bindStyle = (id, key, conv=v=>v, ev='input')=>$(id).addEventListener(ev, e=>{ S.style[key] = conv(e.target.type==='checkbox'? e.target.checked : e.target.value); renderStyle(); renderLabels(); refresh(); });
+$('colorChips').addEventListener('click', e=>{ const b = e.target.closest('[data-color]'); if(!b) return; S.style.color = b.dataset.color; renderStyle(); refresh(); });
 bindStyle('font','font'); bindStyle('bold','bold'); bindStyle('color','color');
 $('sizePt').addEventListener('input', e=>{
   const v = parseFloat(e.target.value);
