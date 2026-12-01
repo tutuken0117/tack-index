@@ -100,6 +100,9 @@ dialog textarea{width:100%;height:220px}
 .measure svg text{font-size:3px}
 #printArea{display:none}
 .tip{font-size:12.5px;color:var(--accent);margin:-2px 0 2px}
+.stepper{display:inline-flex;align-items:center;gap:2px}
+#sizePt{-moz-appearance:textfield;text-align:center}
+#sizePt::-webkit-outer-spin-button,#sizePt::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 #pop{position:fixed;z-index:8;background:#fff;border:2px solid #e8590c;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:8px 10px;width:280px}
 #pop input:not([type=checkbox]){width:100%;font-size:16px;padding:6px 8px;margin:3px 0}
 .pophead{display:flex;justify-content:space-between;align-items:center;font-size:14px}
@@ -184,8 +187,9 @@ dialog textarea{width:100%;height:220px}
       <label class="chk"><input type="checkbox" id="bold">太字</label>
     </div>
     <div class="row">大きさ
-      <input type="number" id="sizePt" min="3" max="72" step="0.5" style="width:92px" title="数字を入れるとその大きさまでにする。空にすると自動"> pt
+      <span class="stepper"><button class="small" id="sizeDown" title="小さく">－</button><input type="number" id="sizePt" min="3" max="72" step="0.5" style="width:70px" title="数字を入れるとその大きさにする。空にすると自動"><button class="small" id="sizeUp" title="大きく">＋</button></span> pt
       <button class="small" id="sizeAuto" title="自動（いっぱい）に戻す">自動</button>
+      <span class="warn" id="sizeMax"></span>
       <label class="chk"><input type="checkbox" id="circleAll">〇で囲む</label>
     </div>
     <details>
@@ -483,10 +487,10 @@ function textSVG(str, r, rot, st, measure){
     const chars = lines.map(vUnits);
     const maxLen = Math.max(1, ...chars.map(c=>c.length));
     const colGap = 1.12;
-    let fs = Math.min(ah/maxLen, aw/(n*colGap), maxFs);
+    let fs = Math.min(ah/maxLen, aw/((n-1)*colGap+1), maxFs);
     let sy = 1;
     if(st.compress){ // 縦に長い時は字の間をつめる（字は小さくしすぎない）
-      const fsW = Math.min(aw/(n*colGap), maxFs);
+      const fsW = Math.min(aw/((n-1)*colGap+1), maxFs);
       if(fsW > fs){ const need = ah/(maxLen*fsW); sy = Math.max(0.6, need); fs = Math.min(fsW, ah/(maxLen*sy)); }
     }
     if(measure) return fs;
@@ -510,7 +514,7 @@ function textSVG(str, r, rot, st, measure){
   }else{
     const lh = 1.18;
     const fit = ls => {
-      let fs = Math.min(ah/(ls.length*lh), maxFs);
+      let fs = Math.min(ah/((ls.length-1)*lh+1), maxFs);
       const em = Math.max(0.01, ...ls.map(l=>measureEm(l, st)));
       let sx = 1;
       if(em*fs > aw){
@@ -552,8 +556,8 @@ function textSVG(str, r, rot, st, measure){
 }
 
 /* 全部のラベルの字の大きさをそろえる：いちばん小さくなるラベルに合わせる */
-function effStyle(){
-  const st = S.style;
+function effStyle(stIn){
+  const st = stIn || S.style;
   if(st.uniform===false) return st;
   const d = dims(), zs = textZones(slotRect(0,d), d, st);
   const st0 = Object.assign({}, st, {pad:0});
@@ -983,12 +987,25 @@ $('sizePt').addEventListener('input', e=>{
 });
 $('sizeAuto').onclick = ()=>{ S.style.sizeMode='auto'; $('sizePt').value=''; refresh(); };
 /* 自動のときの大きさを、欄にうすく出す */
+function autoPt(){  // 自動のときの大きさ（pt）
+  const e = effStyle(Object.assign({}, S.style, {sizeMode:'auto'}));
+  return e.sizeMode==='fixed' ? Math.floor(e.sizePt*2)/2 : null;
+}
 function updateAutoSize(){
   const el = $('sizePt'); if(!el) return;
-  const e = effStyle();
-  el.placeholder = (S.style.sizeMode!=='fixed' && e.sizeMode==='fixed') ? `自動 ${(Math.round(e.sizePt*2)/2)}` : '自動';
+  const ap = autoPt();
+  el.placeholder = ap ? `自動 ${ap}` : '自動';
   $('sizeAuto').style.display = S.style.sizeMode==='fixed' ? '' : 'none';
+  $('sizeMax').textContent = (S.style.sizeMode==='fixed' && ap && S.style.sizePt > ap) ? `枠に入るのは ${ap} まで` : '';
 }
+function stepSize(dir){
+  const cur = S.style.sizeMode==='fixed' ? +S.style.sizePt : (autoPt() || 10);
+  const v = Math.max(3, Math.min(72, Math.round((cur + dir*0.5)*2)/2));
+  S.style.sizeMode = 'fixed'; S.style.sizePt = v; $('sizePt').value = v; refresh();
+}
+$('sizeDown').onclick = ()=>stepSize(-1);
+$('sizeUp').onclick = ()=>stepSize(1);
+$('sizePt').addEventListener('keydown', e=>{ if(e.key==='ArrowUp'||e.key==='ArrowDown'){ e.preventDefault(); stepSize(e.key==='ArrowUp'?1:-1); } });
 bindStyle('align','align'); bindStyle('uniform','uniform'); bindStyle('vside','vside'); bindStyle('compress','compress'); bindStyle('pad','pad', v=>Math.max(0,+v||0));
 bindStyle('backFlip','backFlip'); bindStyle('wrap','noWrap', v=>!v); bindStyle('swap','swap');
 bindStyle('circleAll','circleAll');
