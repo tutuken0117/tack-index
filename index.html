@@ -180,11 +180,11 @@ dialog textarea{width:100%;height:220px}
         <option value="ud">UD 教科書体</option>
         <option value="meiryo">メイリオ</option>
       </select>
+      <label class="chk"><input type="checkbox" id="bold">太字</label>
     </div>
     <div class="row">大きさ
-      <select id="sizeMode"><option value="auto">自動</option><option value="fixed">上限</option></select>
-      <span id="sizeFixedBox"><input type="number" id="sizePt" min="4" max="72" step="0.5" style="width:56px"> pt</span>
-      <label class="chk"><input type="checkbox" id="bold">太字</label>
+      <input type="number" id="sizePt" min="3" max="72" step="0.5" style="width:92px" title="数字を入れるとその大きさまでにする。空にすると自動"> pt
+      <button class="small" id="sizeAuto" title="自動（いっぱい）に戻す">自動</button>
       <label class="chk"><input type="checkbox" id="circleAll">〇で囲む</label>
     </div>
     <details>
@@ -643,7 +643,7 @@ function pageSVG(pi, mode){
   let body = '';
   // シートの絵（プレビュー）
   if(mode==='preview'){
-    body += `<rect x="0" y="0" width="${d.sheetW}" height="${d.sheetH}" fill="#fdfdfb" stroke="#9aa6b3" stroke-width="0.3"/>`;
+    body += `<rect x="0" y="0" width="${d.sheetW}" height="${d.sheetH}" fill="#d6ebf7" stroke="#9db8cc" stroke-width="0.3"/>`;
   }
   if(mode==='test' && onA4){
     body += `<rect x="0" y="0" width="${d.sheetW}" height="${d.sheetH}" fill="none" stroke="#000" stroke-width="0.25" stroke-dasharray="2 1.2"/>`;
@@ -658,11 +658,18 @@ function pageSVG(pi, mode){
     const used = pi===0 && used0.has(s);
     const a = A.map.get(gi), l = a && !isBlank(a.l) ? a.l : null;
     if(mode==='preview'){
-      const fillc = used ? '#d4d8dd' : '#ffffff', ed = gi===editG;
-      body += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="1.2" fill="${fillc}" stroke="${ed?'#e8590c':used?'#a9b0b8':'#3d7fd6'}" stroke-width="${ed?1.4:0.7}" data-g="${gi}" style="cursor:pointer"/>`;
-      if(d.fold==='h') body += `<line x1="${r.x}" y1="${r.y+r.h/2}" x2="${r.x+r.w}" y2="${r.y+r.h/2}" stroke="#9bb8df" stroke-width="0.25" stroke-dasharray="1 0.8" pointer-events="none"/>`;
-      if(d.fold==='v') body += `<line x1="${r.x+r.w/2}" y1="${r.y}" x2="${r.x+r.w/2}" y2="${r.y+r.h}" stroke="#9bb8df" stroke-width="0.25" stroke-dasharray="1 0.8" pointer-events="none"/>`;
-      if(!used && d.textH>0 && d.fold!=='none') for(const z of textZones(r,d,st)) body += `<rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" fill="#f1f6fd" stroke="#c9daf2" stroke-width="0.2" pointer-events="none"/>`;
+      const ed = gi===editG;
+      // ラベル1枚：白、細い線
+      body += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="0.8" fill="${used?'#e2e5e9':'#ffffff'}" stroke="${ed?'#e8590c':'#8c9aa8'}" stroke-width="${ed?0.9:0.25}" data-g="${gi}" style="cursor:pointer"/>`;
+      // 字を入れる窓のまわりの色の枠（実物と同じように青）
+      if(!used){
+        const zs = textZones(r,d,st), fr = Math.max(0.2, +d.frame||1), k = Math.max(0,+st.pad||0) + fr/2;
+        const x0 = Math.min(...zs.map(z=>z.x))-k, y0 = Math.min(...zs.map(z=>z.y))-k - (zs.length>1&&d.fold==='h'?VIN:0);
+        const x1 = Math.max(...zs.map(z=>z.x+z.w))+k, y1 = Math.max(...zs.map(z=>z.y+z.h))+k + (zs.length>1&&d.fold==='h'?VIN:0);
+        body += `<rect x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" rx="0.6" fill="none" stroke="#2f72d6" stroke-width="${fr}" pointer-events="none"/>`;
+      }
+      if(d.fold==='h') body += `<line x1="${r.x}" y1="${r.y+r.h/2}" x2="${r.x+r.w}" y2="${r.y+r.h/2}" stroke="#9aa9b8" stroke-width="0.2" stroke-dasharray="1 0.8" pointer-events="none"/>`;
+      if(d.fold==='v') body += `<line x1="${r.x+r.w/2}" y1="${r.y}" x2="${r.x+r.w/2}" y2="${r.y+r.h}" stroke="#9aa9b8" stroke-width="0.2" stroke-dasharray="1 0.8" pointer-events="none"/>`;
       if(used) body += `<text x="${r.x+r.w/2}" y="${r.y+r.h/2}" font-size="${Math.min(r.w,r.h)/5}" text-anchor="middle" dominant-baseline="central" fill="#6c757d" font-family="${esc(FONTS.gothic)}" pointer-events="none">使用済み</text>`;
     }
     if(mode==='test'){
@@ -776,7 +783,8 @@ function renderLabels(){
 function renderStyle(){
   const st = S.style, d = dims();
   $('font').value = st.font; $('bold').checked = st.bold; $('color').value = st.color;
-  $('sizeMode').value = st.sizeMode; $('sizePt').value = st.sizePt; $('sizeFixedBox').style.display = st.sizeMode==='fixed'?'':'none';
+  if(document.activeElement!==$('sizePt')) $('sizePt').value = st.sizeMode==='fixed' ? st.sizePt : '';
+  updateAutoSize();
   document.querySelectorAll('input[name=dir]').forEach(r=>r.checked = r.value===st.dir);
   $('align').value = st.align; $('alignBox').style.display = st.dir==='h'?'':'none';
   $('vside').value = st.vside||'r'; $('vsideBox').style.display = st.dir==='v'?'':'none';
@@ -833,7 +841,7 @@ function renderPreview(){
   $('summary').textContent = `　ラベル ${total} 枚・シート ${n} 枚`;
 }
 function renderAll(){ renderPresets(); renderDims(); renderLabels(); renderStyle(); renderPrintBox(); renderPreview(); save(); }
-function refresh(){ renderPreview(); renderPrintBox(); save(); }
+function refresh(){ renderPreview(); renderPrintBox(); updateAutoSize(); save(); }
 
 /* ============ 操作 ============ */
 function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('on'),2200); }
@@ -952,7 +960,19 @@ $('pages').addEventListener('click', e=>{
 // 見た目
 const bindStyle = (id, key, conv=v=>v, ev='input')=>$(id).addEventListener(ev, e=>{ S.style[key] = conv(e.target.type==='checkbox'? e.target.checked : e.target.value); renderStyle(); renderLabels(); refresh(); });
 bindStyle('font','font'); bindStyle('bold','bold'); bindStyle('color','color');
-bindStyle('sizeMode','sizeMode'); bindStyle('sizePt','sizePt', v=>+v||12);
+$('sizePt').addEventListener('input', e=>{
+  const v = parseFloat(e.target.value);
+  if(isFinite(v) && v>0){ S.style.sizeMode='fixed'; S.style.sizePt=v; } else S.style.sizeMode='auto';
+  refresh();
+});
+$('sizeAuto').onclick = ()=>{ S.style.sizeMode='auto'; $('sizePt').value=''; refresh(); };
+/* 自動のときの大きさを、欄にうすく出す */
+function updateAutoSize(){
+  const el = $('sizePt'); if(!el) return;
+  const e = effStyle();
+  el.placeholder = (S.style.sizeMode!=='fixed' && e.sizeMode==='fixed') ? `自動 ${(Math.round(e.sizePt*2)/2)}` : '自動';
+  $('sizeAuto').style.display = S.style.sizeMode==='fixed' ? '' : 'none';
+}
 bindStyle('align','align'); bindStyle('uniform','uniform'); bindStyle('vside','vside'); bindStyle('compress','compress'); bindStyle('pad','pad', v=>Math.max(0,+v||0));
 bindStyle('backFlip','backFlip'); bindStyle('wrap','noWrap', v=>!v); bindStyle('swap','swap');
 bindStyle('circleAll','circleAll');
