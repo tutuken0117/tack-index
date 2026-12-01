@@ -203,7 +203,6 @@ dialog textarea{width:100%;height:220px}
         <label class="chk"><input type="checkbox" id="compress">長い字は細くして入れる</label>
         <label class="chk" id="wrapBox"><input type="checkbox" id="wrap">長い字は2行にする</label></div>
       <div class="row">枠とのすき間 <input type="number" id="pad" min="0" max="8" step="0.1"> mm
-        <span id="vsideBox">読む向き <select id="vside"><option value="r">右に回す</option><option value="l">左に回す</option></select></span>
         <span id="alignBox">そろえ <select id="align"><option value="center">中央</option><option value="left">左</option><option value="right">右</option></select></span>
         </div>
       <div class="row">色 <span id="colorChips"></span> <input type="color" id="color" title="ほかの色" style="width:32px;padding:1px"></div>
@@ -493,7 +492,7 @@ function textSVG(str, r, rot, st, measure){
   if(st.dir==='v'){
     const c0x = r.x + r.w/2, c0y = r.y + r.h/2;
     r = {x:c0x - r.h/2, y:c0y - r.w/2, w:r.h, h:r.w};
-    vrot = st.vside==='l' ? 90 : -90;
+    vrot = -90;  // 縦書きの字の向きは1つに決めた（読む向きの切りかえはなくした）
   }
   const pad = Math.max(0, +st.pad||0);
   // 〇で囲む：箱に入るいちばん大きい〇を描き、字は〇の内側の四角に入れる
@@ -841,7 +840,7 @@ function renderStyle(){
   updateAutoSize();
   document.querySelectorAll('input[name=dir]').forEach(r=>r.checked = r.value===st.dir);
   $('align').value = st.align; $('alignBox').style.display = st.dir==='h'?'':'none';
-  $('vside').value = st.vside||'r'; $('vsideBox').style.display = st.dir==='v'?'':'none';
+
   $('uniform').checked = st.uniform!==false; $('compress').checked = st.compress; $('wrap').checked = !st.noWrap; $('wrapBox').style.display = st.dir==='h'?'':'none'; $('pad').value = st.pad;
   $('circleAll').checked = !!st.circleAll;
   $('backFlip').checked = st.backFlip; $('swap').checked = st.swap;
@@ -1054,7 +1053,7 @@ function stepSize(dir){
 $('sizeDown').onclick = ()=>stepSize(-1);
 $('sizeUp').onclick = ()=>stepSize(1);
 $('sizePt').addEventListener('keydown', e=>{ if(e.key==='ArrowUp'||e.key==='ArrowDown'){ e.preventDefault(); stepSize(e.key==='ArrowUp'?1:-1); } });
-bindStyle('align','align'); bindStyle('uniform','uniform'); bindStyle('vside','vside'); bindStyle('compress','compress'); bindStyle('pad','pad', v=>Math.max(0,+v||0));
+bindStyle('align','align'); bindStyle('uniform','uniform'); bindStyle('compress','compress'); bindStyle('pad','pad', v=>Math.max(0,+v||0));
 bindStyle('backFlip','backFlip'); bindStyle('wrap','noWrap', v=>!v); bindStyle('swap','swap');
 bindStyle('circleAll','circleAll');
 // 横書きは裏を逆さに、縦書きは逆さにしない（自動で切りかえ）
