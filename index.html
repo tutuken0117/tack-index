@@ -102,6 +102,7 @@ dialog textarea{width:100%;height:220px}
 #toast.on{opacity:.95}
 .measure svg text{font-size:3px}
 #printArea{display:none}
+.hrow{background:#f3f7fc;border-radius:8px;padding:3px 8px}
 .tip{font-size:12.5px;color:var(--accent);margin:-2px 0 2px}
 .colorpick{position:relative;display:inline-block}
 #colorBtn{display:inline-flex;align-items:center;gap:5px}
@@ -205,17 +206,18 @@ dialog textarea{width:100%;height:220px}
       <span class="colorpick"><button class="small" id="colorBtn"><i id="colorDot"></i><span id="colorName">黒</span> ▾</button>
         <span id="colorMenu" hidden><span id="colorChips"></span><label class="chip" title="ほかの色">ほかの色 <input type="color" id="color" style="width:28px;height:20px;padding:0;border:0"></label></span></span>
     </div>
+    <div class="row hrow" id="flipRow">横書き：
+      <label class="chk"><input type="checkbox" id="backFlip">裏を逆さにする</label>
+      <span id="alignBox">そろえ <select id="align"><option value="center">中央</option><option value="left">左</option><option value="right">右</option></select></span>
+      <label class="chk" id="wrapBox"><input type="checkbox" id="wrap">長い字は2行に</label>
+    </div>
     <details>
       <summary>細かい設定</summary>
       <div class="row"><label class="chk"><input type="checkbox" id="uniform">字の大きさを全部そろえる</label>
         <label class="chk"><input type="checkbox" id="compress">長い字は細くして入れる</label>
-        <label class="chk" id="wrapBox"><input type="checkbox" id="wrap">長い字は2行にする</label></div>
+</div>
       <div class="row">枠とのすき間 <input type="number" id="pad" min="0" max="8" step="0.1"> mm
-        <span id="alignBox">そろえ <select id="align"><option value="center">中央</option><option value="left">左</option><option value="right">右</option></select></span>
         </div>
-
-      <div class="row" id="flipRow"><label class="chk"><input type="checkbox" id="backFlip">裏を逆さにする</label>
-        <label class="chk"><input type="checkbox" id="swap">表と裏を入れかえる</label></div>
     </details>
   </section>
 
@@ -687,7 +689,7 @@ function labelSVG(l, r, d, st){
   st = Object.assign({}, st, {pad:0, circle:!!(l.circle || st.circleAll)});
   if(hs.length===1) return textSVG(l.front, hs[0], 0, st);
   let front = l.front||'', back = st.backBlank ? '' : (st.backSame ? front : (l.back||''));
-  const [a,b] = st.swap ? [hs[1],hs[0]] : [hs[0],hs[1]];
+  const [a,b] = [hs[0],hs[1]];
   return textSVG(front, a, 0, st) + textSVG(back, b, st.backFlip ? 180 : 0, st);
 }
 
@@ -853,8 +855,8 @@ function renderStyle(){
 
   $('uniform').checked = st.uniform!==false; $('compress').checked = st.compress; $('wrap').checked = !st.noWrap; $('wrapBox').style.display = st.dir==='h'?'':'none'; $('pad').value = st.pad;
   $('circleAll').checked = !!st.circleAll;
-  $('backFlip').checked = st.backFlip; $('swap').checked = st.swap;
-  $('flipRow').style.display = d.fold==='none'?'none':'';
+  $('backFlip').checked = st.backFlip;
+  $('flipRow').style.display = st.dir==='h' ? '' : 'none';
 }
 function renderPrintBox(){
   const d = dims(), a = adj(), pp = paper(), per = perSheet();
@@ -1066,7 +1068,7 @@ $('sizeDown').onclick = ()=>stepSize(-1);
 $('sizeUp').onclick = ()=>stepSize(1);
 $('sizePt').addEventListener('keydown', e=>{ if(e.key==='ArrowUp'||e.key==='ArrowDown'){ e.preventDefault(); stepSize(e.key==='ArrowUp'?1:-1); } });
 bindStyle('align','align'); bindStyle('uniform','uniform'); bindStyle('compress','compress'); bindStyle('pad','pad', v=>Math.max(0,+v||0));
-bindStyle('backFlip','backFlip'); bindStyle('wrap','noWrap', v=>!v); bindStyle('swap','swap');
+bindStyle('backFlip','backFlip'); bindStyle('wrap','noWrap', v=>!v);
 bindStyle('circleAll','circleAll');
 // 横書きは裏を逆さに、縦書きは逆さにしない（自動で切りかえ）
 document.querySelectorAll('input[name=dir]').forEach(r=>r.addEventListener('change', e=>{ S.style.dir = e.target.value; S.style.backFlip = e.target.value==='h'; renderStyle(); refresh(); }));
