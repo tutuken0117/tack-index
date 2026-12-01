@@ -23,6 +23,8 @@ header h1{font-size:19px;margin:0;font-weight:700;letter-spacing:.05em}
 header .sp{flex:1}
 header button{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.4)}
 header button:hover{background:rgba(255,255,255,.28)}
+header button:disabled{opacity:.4;cursor:default}
+#btnUndo{margin-left:14px}
 main{display:flex;height:calc(100% - 50px)}
 #side{width:420px;min-width:360px;overflow:auto;padding:8px 10px 6px;background:var(--bg)}
 #view{flex:1;overflow:auto;padding:16px 20px 40px;background:#dfe5ec}
@@ -133,6 +135,8 @@ dialog textarea{width:100%;height:220px}
 <header>
   <img src="icons/icon.svg" alt="">
   <h1>タックインデックス印刷</h1>
+  <button id="btnUndo" title="元に戻す（Ctrl+Z）">⤺ 戻る</button>
+  <button id="btnRedo" title="やり直す（Ctrl+Y）">進む ⤻</button>
   <span class="sp"></span>
   <button id="btnHelp">使い方</button>
   <button id="btnOpen">開く</button>
@@ -206,16 +210,14 @@ dialog textarea{width:100%;height:220px}
       <span class="colorpick"><button class="small" id="colorBtn"><i id="colorDot"></i><span id="colorName">黒</span> ▾</button>
         <span id="colorMenu" hidden><span id="colorChips"></span><label class="chip" title="ほかの色">ほかの色 <input type="color" id="color" style="width:28px;height:20px;padding:0;border:0"></label></span></span>
     </div>
-    <div class="row hrow" id="flipRow">横書き：
-      <label class="chk"><input type="checkbox" id="backFlip">裏を逆さにする</label>
-      <span id="alignBox">そろえ <select id="align"><option value="center">中央</option><option value="left">左</option><option value="right">右</option></select></span>
-      <label class="chk" id="wrapBox"><input type="checkbox" id="wrap">長い字は2行に</label>
-    </div>
+    <div class="row hrow" id="flipRow"><label class="chk"><input type="checkbox" id="backFlip">裏を逆さにする</label></div>
     <details>
       <summary>細かい設定</summary>
       <div class="row"><label class="chk"><input type="checkbox" id="uniform">字の大きさを全部そろえる</label>
         <label class="chk"><input type="checkbox" id="compress">長い字は細くして入れる</label>
 </div>
+      <div class="row" id="hOpts"><span id="alignBox">横書きのそろえ <select id="align"><option value="center">中央</option><option value="left">左</option><option value="right">右</option></select></span>
+        <label class="chk" id="wrapBox"><input type="checkbox" id="wrap">長い字は2行に</label></div>
       <div class="row">枠とのすき間 <input type="number" id="pad" min="0" max="8" step="0.1"> mm
         </div>
     </details>
@@ -417,7 +419,24 @@ function merge(d,s){
   return o;
 }
 let saveTimer=0;
-function save(){ clearTimeout(saveTimer); saveTimer=setTimeout(()=>{ try{localStorage.setItem(STORE, JSON.stringify(S));}catch(e){} },300); }
+/* 戻る・進む：変わるたびに（打っている間はまとめて）記録する */
+let hist = [], hIdx = -1;
+function snap(){
+  const j = JSON.stringify(S);
+  if(hIdx>=0 && hist[hIdx]===j) return;
+  hist = hist.slice(0, hIdx+1); hist.push(j);
+  if(hist.length > 100) hist.shift();
+  hIdx = hist.length-1; undoButtons();
+}
+function undoButtons(){ const u=$('btnUndo'), r=$('btnRedo'); if(u){ u.disabled = hIdx<=0; r.disabled = hIdx>=hist.length-1; } }
+function restoreHist(i){
+  if(i<0 || i>=hist.length) return;
+  hIdx = i; S = JSON.parse(hist[i]);
+  if(typeof closePop==='function' && editG>=0){ editG=-1; $('pop').hidden=true; }
+  picking = false;
+  renderAll(); undoButtons();
+}
+function save(){ clearTimeout(saveTimer); saveTimer=setTimeout(()=>{ snap(); try{localStorage.setItem(STORE, JSON.stringify(S));}catch(e){} },300); }
 
 function allPresets(){ return PRESETS.concat(S.custom); }
 function curPreset(){ return allPresets().find(p=>p.id===S.presetId) || PRESETS[1]; }
@@ -857,6 +876,7 @@ function renderStyle(){
   $('circleAll').checked = !!st.circleAll;
   $('backFlip').checked = st.backFlip;
   $('flipRow').style.display = st.dir==='h' ? '' : 'none';
+  $('hOpts').style.display = st.dir==='h' ? '' : 'none';
 }
 function renderPrintBox(){
   const d = dims(), a = adj(), pp = paper(), per = perSheet();
@@ -1210,6 +1230,16 @@ $('fileOpen').onchange = async e=>{
   }catch(err){ alert('このファイルは開けませんでした（タックインデックス印刷で保存したファイルをえらんでください）'); }
 };
 
+$('btnUndo').onclick = ()=>{ clearTimeout(saveTimer); snap(); restoreHist(hIdx-1); };
+$('btnRedo').onclick = ()=>{ restoreHist(hIdx+1); };
+document.addEventListener('keydown', e=>{
+  if(!(e.ctrlKey||e.metaKey)) return;
+  const t = e.target, typing = t && (t.tagName==='TEXTAREA' || (t.tagName==='INPUT' && t.type!=='checkbox' && t.type!=='radio'));
+  if(typing) return;  // 字を打っている欄の中は、ふつうの元に戻すを使う
+  const k = e.key.toLowerCase();
+  if(k==='z' && !e.shiftKey){ e.preventDefault(); $('btnUndo').click(); }
+  else if(k==='y' || (k==='z' && e.shiftKey)){ e.preventDefault(); $('btnRedo').click(); }
+});
 $('btnHelp').onclick = ()=>$('dlgHelp').showModal();
 
 // 初めての時は使い方を出す
