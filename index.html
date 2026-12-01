@@ -83,10 +83,13 @@ table.dims td:first-child{color:var(--sub)}
 .pagebox{margin-bottom:8px}
 .page svg{display:block;width:100%;height:auto}
 .pagecap{text-align:center;color:var(--sub);font-size:13px;margin:-10px 0 14px}
+#topbar{position:sticky;top:-16px;z-index:5;background:#dfe5ec;margin:-16px -20px 8px;padding:10px 20px 6px;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+#usedInfo{display:inline-flex;align-items:center;gap:6px;color:var(--warn);font-size:13.5px}
 #zoombar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center;margin-bottom:10px;color:var(--ink);font-size:14px}
 #zoombar #summary{color:var(--sub);font-size:13px}
 #zoombar .zoom{display:inline-flex;align-items:center;gap:4px;color:var(--sub);font-size:13px}
 #pickBar{max-width:640px;margin:0 auto 12px;padding:8px 12px;border-radius:10px;font-size:14px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+#pickBar[hidden]{display:none}
 #pickBar.picking{background:#fff4e6;border:2px solid #e8590c}
 #pickBar.done{background:#eef3fa;border:1px solid #c9daf2}
 #btnPick.on{background:#e8590c;color:#fff;border-color:#e8590c;font-weight:700}
@@ -250,12 +253,15 @@ dialog textarea{width:100%;height:220px}
 
 </div>
 <div id="view">
+  <div id="topbar">
   <div id="zoombar">
     <button id="btnPick">使用済みのラベルを選ぶ</button>
+    <span id="usedInfo"></span>
     <span id="summary"></span>
     <span class="zoom"><button class="small" id="zoomOut">－</button><span id="zoomVal"></span><button class="small" id="zoomIn">＋</button></span>
   </div>
   <div id="pickBar" hidden></div>
+  </div>
   <div id="pages"></div>
 </div>
 </main>
@@ -304,7 +310,7 @@ dialog textarea{width:100%;height:220px}
     <li><b>品番</b>：袋の品番（タ-PC21、タ-22 など）と同じものを押す。色ちがいも同じ。</li>
     <li><b>文字</b>：右のラベルを押すと、その場で打てます（Enter で次のラベル）。Excel から貼るときは「まとめて入力・貼り付け」、番号だけなら「連番を作る」。</li>
     <li><b>見た目</b>：縦書き／横書きをえらぶ。字の大きさはふつう「自動」のまま。</li>
-    <li><b>使いかけのシート</b>：プレビューの上の「使用済みのラベルを選ぶ」を押し、もう使ったラベルを押して灰色にして「選び終える」（何枚目のシートでも選べます）。灰色のところはとばして印刷します。</li>
+    <li><b>使いかけのシート</b>：プレビューの上の「使用済みのラベルを選ぶ」を押し、使用済みのラベルをクリックして選択し、「選択を終える」（何枚目のシートでも選べます）。選択したラベルには印刷しません。</li>
     <li><b>印刷</b>：はじめての品番は「テスト印刷」で普通の紙に枠だけ出し、シートに重ねて確かめる。ずれていたら「ずれを直す」に mm で入れる（一度合わせれば覚えています）。</li>
     <li>印刷画面では、用紙サイズをアプリに出ているものにし、倍率 100%・余白なしにする。</li>
   </ol>
@@ -1024,16 +1030,14 @@ function toggleUsed(i){
   S.used = [...u].sort((a,b)=>a-b); refresh();
 }
 function renderSheet1(){
-  const n = usedSet().size, bar = $('pickBar');
+  const n = usedSet().size, bar = $('pickBar'), info = $('usedInfo');
   $('btnPick').classList.toggle('on', picking);
-  $('btnPick').textContent = picking ? '選び終える' : '使用済みのラベルを選ぶ';
+  $('btnPick').textContent = picking ? '選択を終える' : '使用済みのラベルを選ぶ';
+  info.innerHTML = n ? `使用済み ${n}枚（印刷しません）<button class="small" id="pickClear">使用済みを解除</button>` : '';
+  if(n) $('pickClear').onclick = ()=>{ S.used = []; picking = false; refresh(); };
   if(picking){
     bar.hidden = false; bar.className = 'picking';
-    bar.innerHTML = `<span><b>もう使ったラベル</b>を押してください（何枚目のシートでも）。灰色のところはとばして印刷します（いま ${n}枚）</span>`;
-  }else if(n){
-    bar.hidden = false; bar.className = 'done';
-    bar.innerHTML = `<span>使用済みの ${n}枚をとばして印刷します</span><button class="small" id="pickClear">使用済みを解除</button>`;
-    $('pickClear').onclick = ()=>{ S.used = []; refresh(); };
+    bar.innerHTML = `<span>使用済みのラベルをクリックして選択してください（もう一度クリックで取り消し）。選択したラベルには印刷しません。</span>`;
   }else bar.hidden = true;
 }
 $('btnPick').onclick = ()=>{ picking = !picking; if(picking) closePop(); refresh(); };
