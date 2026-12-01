@@ -212,9 +212,10 @@ dialog textarea{width:100%;height:220px}
   <section class="step">
     <h2><span class="no">4</span>印刷</h2>
     <div id="paperBox">
-      <div class="row">紙
+      <div class="row">用紙サイズ
         <select id="paperSize"></select> <span class="hint" id="paperSizeMM"></span>
       </div>
+      <div class="tip" id="paperTip"></div>
       <div class="row" id="customRow">横 <input type="number" id="paperW" step="0.5" min="50" max="330"> × 縦 <input type="number" id="paperH" step="0.5" min="50" max="500"> mm</div>
       <div class="hint" id="paperHint"></div>
       <details id="carrierRow"><summary>紙の中のシートの位置</summary>
@@ -303,6 +304,17 @@ dialog textarea{width:100%;height:220px}
   </div>
   <div class="hint" id="seqPreview"></div>
   <div class="dlgbtns"><button data-close>やめる</button><button class="primary" id="seqOk">作る</button></div>
+</dialog>
+
+<dialog id="dlgPrint">
+  <h3>印刷画面で、次の3つを選んでください</h3>
+  <ol style="line-height:2;padding-left:22px;margin:0;font-size:16px">
+    <li>用紙サイズ：<b id="ptSize"></b></li>
+    <li>倍率：<b>100%（実際のサイズ）</b></li>
+    <li>余白：<b>なし</b></li>
+  </ol>
+  <p class="hint">このアプリで選んだ用紙サイズは、文字の位置を決めるためのものです。プリンタの用紙サイズは、印刷画面で選ぶ必要があります（「その他の設定」を開くと出てきます）。</p>
+  <div class="dlgbtns"><label class="chk" style="margin-right:auto"><input type="checkbox" id="ptNoShow">次から出さない</label><button data-close>やめる</button><button class="primary" id="ptGo">印刷画面を開く</button></div>
 </dialog>
 
 <dialog id="dlgHelp">
@@ -847,7 +859,7 @@ function renderPrintBox(){
   if(document.activeElement!==$('carrierX')) $('carrierX').value = G.ox;
   if(document.activeElement!==$('carrierY')) $('carrierY').value = G.oy;
   $('paperHint').innerHTML = a4 ? ''
-    : G.onPaper ? `シートをそのままプリンタへ（用紙サイズは「${PAPERS.find(x=>x.id===pp.size)?.name||'指定'}」）`
+    : G.onPaper ? 'シートをそのままプリンタに入れます'
     : `プリンタの用紙を ${d.sheetW}×${d.sheetH}mm（ユーザー定義サイズ）にします`;
   // 注意：紙からはみ出す・ふちに近い
   const warns = [];
@@ -856,9 +868,10 @@ function renderPrintBox(){
   let minE = 1e9;
   for(let s2=0;s2<per;s2++){ const r = slotRect(s2,d); minE = Math.min(minE, G.ox+r.x, G.oy+r.y, G.w-(G.ox+r.x+r.w), G.h-(G.oy+r.y+r.h)); }
   $('paperWarn').innerHTML = warns.join('<br>');
-  const sizeName = a4 ? sheetPaperName(d) : pp.size==='custom' ? `ユーザー定義 ${G.w}×${G.h}mm` : pp.size==='sheet' ? `ユーザー定義 ${G.w}×${G.h}mm` : `${PAPERS.find(x=>x.id===pp.size).name}${pp.orient==='l'&&!a4?'・横向き':''}`;
-  $('phSize').textContent = sizeName;
-  $('printHint').innerHTML = `印刷画面で <b>用紙「${sizeName}」・倍率100%・余白なし</b>`;
+  curSizeName = a4 ? sheetPaperName(d) : pp.size==='custom' ? `ユーザー定義 ${G.w}×${G.h}mm` : pp.size==='sheet' ? `ユーザー定義 ${G.w}×${G.h}mm` : `${PAPERS.find(x=>x.id===pp.size).name}${pp.orient==='l'&&!a4?'・横向き':''}`;
+  $('paperTip').innerHTML = `印刷画面でも用紙サイズ「<b>${esc(curSizeName)}</b>」を選んでください`;
+  $('phSize').textContent = curSizeName;
+  $('printHint').innerHTML = '';
 }
 function renderPreview(){
   const n = pageCount();
@@ -1066,6 +1079,16 @@ $('zoomIn').onclick = ()=>{ S.zoom = Math.min(3, S.zoom*1.2); renderPreview(); s
 $('zoomOut').onclick = ()=>{ S.zoom = Math.max(0.3, S.zoom/1.2); renderPreview(); save(); };
 
 // 印刷
+let curSizeName = '';
+/* 印刷の前に、印刷画面で選ぶものを知らせる */
+function confirmPrint(mode){
+  let skip = false; try{ skip = localStorage.getItem(STORE+'.noPrintTip')==='1'; }catch(e){}
+  if(skip){ doPrint(mode); return; }
+  $('ptSize').textContent = curSizeName;
+  $('ptNoShow').checked = false;
+  $('dlgPrint').dataset.mode = mode;
+  $('dlgPrint').showModal();
+}
 function doPrint(mode){
   const G = paperGeom(), PW = G.w, PH = G.h;
   const n = mode==='test' ? 1 : assignSlots().pages;
@@ -1077,8 +1100,12 @@ function doPrint(mode){
   setTimeout(()=>{ window.print(); }, 50);
 }
 window.addEventListener('afterprint', ()=>{ $('printArea').innerHTML=''; });
-$('btnTest').onclick = ()=>doPrint('test');
-$('btnPrint').onclick = ()=>doPrint('print');
+$('btnTest').onclick = ()=>confirmPrint('test');
+$('btnPrint').onclick = ()=>confirmPrint('print');
+$('ptGo').onclick = ()=>{
+  try{ if($('ptNoShow').checked) localStorage.setItem(STORE+'.noPrintTip','1'); }catch(e){}
+  $('dlgPrint').close(); doPrint($('dlgPrint').dataset.mode);
+};
 
 document.querySelectorAll('dialog [data-close]').forEach(b=>b.onclick = ()=>b.closest('dialog').close());
 // 連番
