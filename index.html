@@ -304,7 +304,7 @@ dialog textarea{width:100%;height:220px}
     <li><b>品番</b>：袋の品番（タ-PC21、タ-22 など）と同じものを押す。色ちがいも同じ。</li>
     <li><b>文字</b>：右のラベルを押すと、その場で打てます（Enter で次のラベル）。Excel から貼るときは「まとめて入力・貼り付け」、番号だけなら「連番を作る」。</li>
     <li><b>見た目</b>：縦書き／横書きをえらぶ。字の大きさはふつう「自動」のまま。</li>
-    <li><b>使いかけのシート</b>：プレビューの上の「使用済みのラベルを選ぶ」を押し、1枚目のもう使ったラベルを押して灰色にして「選び終える」。灰色のところはとばし、2枚目からは全部に印刷します。</li>
+    <li><b>使いかけのシート</b>：プレビューの上の「使用済みのラベルを選ぶ」を押し、もう使ったラベルを押して灰色にして「選び終える」（何枚目のシートでも選べます）。灰色のところはとばして印刷します。</li>
     <li><b>印刷</b>：はじめての品番は「テスト印刷」で普通の紙に枠だけ出し、シートに重ねて確かめる。ずれていたら「ずれを直す」に mm で入れる（一度合わせれば覚えています）。</li>
     <li>印刷画面では、用紙サイズをアプリに出ているものにし、倍率 100%・余白なしにする。</li>
   </ol>
@@ -358,6 +358,7 @@ const DEFAULT_STATE = () => ({
   used:[], copies:1, zoom:1,
 });
 let S = load();
+let picking = false;  // 使用済みのラベルを選んでいるところ
 
 function load(){
   const d = DEFAULT_STATE();
@@ -593,13 +594,13 @@ function expandedLabels(){
   for(let i=0;i<k;i++) list.forEach(l=>out.push(l));
   return out;
 }
-function usedSet(){ const per = perSheet(); return new Set((S.used||[]).filter(i=>i>=0 && i<per)); }
-/* ラベルをシートの場所にわりあてる：1枚目の使用済みはとばす */
+function usedSet(){ return new Set((S.used||[]).filter(i=>i>=0)); }  // 何枚目のシートでも使用済みにできる（番号は全体の通し番号）
+/* ラベルをシートの場所にわりあてる：使用済みはとばす */
 function assignSlots(){
   const per = perSheet(), used = usedSet(), labels = expandedLabels();
   const map = new Map(); let k = 0, g = 0, last = -1;
   while(k < labels.length){
-    if(!(g < per && used.has(g))){ if(!isBlank(labels[k])) last = g; map.set(g, {l:labels[k], k}); k++; }
+    if(!used.has(g)){ if(!isBlank(labels[k])) last = g; map.set(g, {l:labels[k], k}); k++; }
     g++;
   }
   return {map, pages: Math.max(1, Math.ceil((last+1)/per))};
@@ -607,11 +608,15 @@ function assignSlots(){
 /* g 番目の場所に入る文字の番号（使用済みなら null） */
 function slotK(g){
   const per = perSheet(), used = usedSet();
-  if(g < per && used.has(g)) return null;
-  let k = 0; for(let i=0;i<g;i++) if(!(i < per && used.has(i))) k++;
+  if(used.has(g)) return null;
+  let k = 0; for(let i=0;i<g;i++) if(!used.has(i)) k++;
   return k;
 }
-function pageCount(){ return assignSlots().pages; }
+function pageCount(){
+  let n = assignSlots().pages;
+  if(picking){ const u = [...usedSet()]; const lastU = u.length ? Math.max(...u) : -1; n = Math.max(n, Math.floor(lastU/perSheet())+1) + 1; }
+  return n;
+}
 /* 文字を入れる範囲：折り目のそばの見えるところ（textH が 0 なら半分の面ぜんぶ） */
 /* 文字を入れる箱：ラベルの枠線（frame）＋枠線からの余白（st.pad）だけ内側。
    折り目のあるラベルは、折り目のそばの見えるところ（折り目から textGap、高さ textH）に入れ、
@@ -671,7 +676,7 @@ function pageSVG(pi, mode){
   for(let s=0; s<per; s++){
     const gi = pi*per + s;
     const r = slotRect(s, d);
-    const used = pi===0 && used0.has(s);
+    const used = used0.has(gi);
     const a = A.map.get(gi), l = a && !isBlank(a.l) ? a.l : null;
     if(mode==='preview'){
       const ed = gi===editG;
@@ -950,7 +955,7 @@ function setLabel(field, v){
 }
 function stepPop(dir){
   const per = perSheet(), used = usedSet(); let g = editG;
-  do { g += dir; } while(g >= 0 && g < per && used.has(g));
+  do { g += dir; } while(g >= 0 && used.has(g));
   if(g < 0) return;
   openPop(g);
 }
@@ -971,8 +976,8 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape' && editG>=0) close
 $('pages').addEventListener('click', e=>{
   const r = e.target.closest('[data-g]'); if(!r) return;
   const g = +r.dataset.g, per = perSheet();
-  if(picking){ if(g < per) toggleUsed(g); else toast('使用済みは1枚目だけ選べます'); return; }
-  if(g < per && usedSet().has(g)){ toast('灰色は使用済みです。上の「使用済みのラベルを選ぶ」で変えられます'); return; }
+  if(picking){ toggleUsed(g); return; }
+  if(usedSet().has(g)){ toast('灰色は使用済みです。上の「使用済みのラベルを選ぶ」で変えられます'); return; }
   openPop(g);
 });
 
@@ -1014,7 +1019,6 @@ document.querySelectorAll('input[name=dir]').forEach(r=>r.addEventListener('chan
 
 // 印刷の設定
 // 1枚目：新しいシート／使いかけ
-let picking = false;
 function toggleUsed(i){
   const u = usedSet(); if(u.has(i)) u.delete(i); else u.add(i);
   S.used = [...u].sort((a,b)=>a-b); refresh();
@@ -1025,10 +1029,10 @@ function renderSheet1(){
   $('btnPick').textContent = picking ? '選び終える' : '使用済みのラベルを選ぶ';
   if(picking){
     bar.hidden = false; bar.className = 'picking';
-    bar.innerHTML = `<span>1枚目のシートで、<b>もう使ったラベル</b>を押してください。灰色のところはとばして印刷します（いま ${n}枚）</span>`;
+    bar.innerHTML = `<span><b>もう使ったラベル</b>を押してください（何枚目のシートでも）。灰色のところはとばして印刷します（いま ${n}枚）</span>`;
   }else if(n){
     bar.hidden = false; bar.className = 'done';
-    bar.innerHTML = `<span>1枚目は使用済みの ${n}枚をとばして印刷します（2枚目からは全部）</span><button class="small" id="pickClear">使用済みを解除</button>`;
+    bar.innerHTML = `<span>使用済みの ${n}枚をとばして印刷します</span><button class="small" id="pickClear">使用済みを解除</button>`;
     $('pickClear').onclick = ()=>{ S.used = []; refresh(); };
   }else bar.hidden = true;
 }
@@ -1054,7 +1058,7 @@ $('zoomOut').onclick = ()=>{ S.zoom = Math.max(0.3, S.zoom/1.2); renderPreview()
 // 印刷
 function doPrint(mode){
   const G = paperGeom(), PW = G.w, PH = G.h;
-  const n = mode==='test' ? 1 : pageCount();
+  const n = mode==='test' ? 1 : assignSlots().pages;
   if(mode==='print' && !expandedLabels().some(l=>!isBlank(l))){ toast('文字が入っていません'); return; }
   let h=''; for(let i=0;i<n;i++) h += pageSVG(i, mode);
   $('printArea').innerHTML = h;
