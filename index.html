@@ -103,6 +103,12 @@ dialog textarea{width:100%;height:220px}
 .measure svg text{font-size:3px}
 #printArea{display:none}
 .tip{font-size:12.5px;color:var(--accent);margin:-2px 0 2px}
+.colorpick{position:relative;display:inline-block}
+#colorBtn{display:inline-flex;align-items:center;gap:5px}
+#colorDot{display:inline-block;width:13px;height:13px;border-radius:50%;border:1px solid #9aa}
+#colorMenu{position:absolute;left:0;top:calc(100% + 4px);z-index:9;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.18);padding:8px;display:flex;flex-wrap:wrap;gap:5px;width:250px}
+#colorMenu[hidden]{display:none}
+#colorChips{display:contents}
 .chip{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;font-size:13px;border-radius:14px;margin-right:2px}
 .chip i{display:inline-block;width:12px;height:12px;border-radius:50%}
 .chip.on{border-color:var(--accent);background:var(--accent2);font-weight:700}
@@ -196,6 +202,8 @@ dialog textarea{width:100%;height:220px}
       <button class="small" id="sizeAuto" title="自動（いっぱい）に戻す">自動</button>
       <span class="warn" id="sizeMax"></span>
       <label class="chk"><input type="checkbox" id="circleAll">〇で囲む</label>
+      <span class="colorpick"><button class="small" id="colorBtn"><i id="colorDot"></i><span id="colorName">黒</span> ▾</button>
+        <span id="colorMenu" hidden><span id="colorChips"></span><label class="chip" title="ほかの色">ほかの色 <input type="color" id="color" style="width:28px;height:20px;padding:0;border:0"></label></span></span>
     </div>
     <details>
       <summary>細かい設定</summary>
@@ -205,7 +213,7 @@ dialog textarea{width:100%;height:220px}
       <div class="row">枠とのすき間 <input type="number" id="pad" min="0" max="8" step="0.1"> mm
         <span id="alignBox">そろえ <select id="align"><option value="center">中央</option><option value="left">左</option><option value="right">右</option></select></span>
         </div>
-      <div class="row">色 <span id="colorChips"></span> <input type="color" id="color" title="ほかの色" style="width:32px;padding:1px"></div>
+
       <div class="row" id="flipRow"><label class="chk"><input type="checkbox" id="backFlip">裏を逆さにする</label>
         <label class="chk"><input type="checkbox" id="swap">表と裏を入れかえる</label></div>
     </details>
@@ -362,7 +370,7 @@ const PAPERS = [
   {id:'sheet', name:'シートと同じ大きさ'},
   {id:'custom', name:'大きさを指定'},
 ];
-const COLORS = [['#000000','黒'],['#d32f2f','赤'],['#1f5fae','青'],['#2e7d32','緑'],['#6d4c41','茶']];
+const COLORS = [['#000000','黒'],['#d32f2f','赤'],['#1f5fae','青'],['#2e7d32','緑'],['#6d4c41','茶'],['#e65100','だいだい'],['#7b1fa2','紫'],['#616161','灰']];
 const EDGE = 3; // プリンタが印刷できない紙のふち（目安）
 const STORE = 'tackindex.v1';
 
@@ -834,6 +842,8 @@ function renderLabels(){
 }
 function renderStyle(){
   const st = S.style, d = dims();
+  const cn = (COLORS.find(([c])=>c===st.color.toLowerCase())||[0,'ほかの色'])[1];
+  $('colorDot').style.background = st.color; $('colorName').textContent = cn;
   $('colorChips').innerHTML = COLORS.map(([c,n])=>`<button class="chip${st.color.toLowerCase()===c?' on':''}" data-color="${c}" title="${n}"><i style="background:${c}"></i>${n}</button>`).join('');
   $('font').value = st.font; $('bold').checked = st.bold; $('color').value = st.color;
   if(document.activeElement!==$('sizePt')) $('sizePt').value = st.sizeMode==='fixed' ? st.sizePt : '';
@@ -1025,7 +1035,9 @@ $('pages').addEventListener('click', e=>{
 
 // 見た目
 const bindStyle = (id, key, conv=v=>v, ev='input')=>$(id).addEventListener(ev, e=>{ S.style[key] = conv(e.target.type==='checkbox'? e.target.checked : e.target.value); renderStyle(); renderLabels(); refresh(); });
-$('colorChips').addEventListener('click', e=>{ const b = e.target.closest('[data-color]'); if(!b) return; S.style.color = b.dataset.color; renderStyle(); refresh(); });
+$('colorChips').addEventListener('click', e=>{ const b = e.target.closest('[data-color]'); if(!b) return; S.style.color = b.dataset.color; $('colorMenu').hidden = true; renderStyle(); refresh(); });
+$('colorBtn').onclick = e=>{ e.stopPropagation(); $('colorMenu').hidden = !$('colorMenu').hidden; };
+document.addEventListener('click', e=>{ if(!e.target.closest('.colorpick')) $('colorMenu').hidden = true; });
 bindStyle('font','font'); bindStyle('bold','bold'); bindStyle('color','color');
 $('sizePt').addEventListener('input', e=>{
   const v = parseFloat(e.target.value);
