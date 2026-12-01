@@ -214,8 +214,6 @@ dialog textarea{width:100%;height:220px}
         <span id="alignBox">そろえ <select id="align"><option value="center">中央</option><option value="left">左</option><option value="right">右</option></select></span>
         </div>
 
-      <div class="row" id="vsideBox">縦書きの向き <select id="vside"><option value="r">ふつう</option><option value="l">反対</option></select>
-        <span class="hint">タブを書類の左側に貼ると字が逆さに見えるときは「反対」</span></div>
       <div class="row" id="flipRow"><label class="chk"><input type="checkbox" id="backFlip">裏を逆さにする</label>
         <label class="chk"><input type="checkbox" id="swap">表と裏を入れかえる</label></div>
     </details>
@@ -502,7 +500,7 @@ function textSVG(str, r, rot, st, measure){
   if(st.dir==='v'){
     const c0x = r.x + r.w/2, c0y = r.y + r.h/2;
     r = {x:c0x - r.h/2, y:c0y - r.w/2, w:r.h, h:r.w};
-    vrot = st.vside==='l' ? 90 : -90;  // ふつう／反対（タブを書類の左側に貼るとき）
+    vrot = -90;  // 縦書きの字の向きは1つ（タブは書類の右側に貼るので切りかえは要らない）
   }
   const pad = Math.max(0, +st.pad||0);
   // 〇で囲む：箱に入るいちばん大きい〇を描き、字は〇の内側の四角に入れる
@@ -853,7 +851,6 @@ function renderStyle(){
   document.querySelectorAll('input[name=dir]').forEach(r=>r.checked = r.value===st.dir);
   $('align').value = st.align; $('alignBox').style.display = st.dir==='h'?'':'none';
 
-  $('vside').value = st.vside||'r'; $('vsideBox').style.display = st.dir==='v'?'':'none';
   $('uniform').checked = st.uniform!==false; $('compress').checked = st.compress; $('wrap').checked = !st.noWrap; $('wrapBox').style.display = st.dir==='h'?'':'none'; $('pad').value = st.pad;
   $('circleAll').checked = !!st.circleAll;
   $('backFlip').checked = st.backFlip; $('swap').checked = st.swap;
@@ -1068,7 +1065,7 @@ function stepSize(dir){
 $('sizeDown').onclick = ()=>stepSize(-1);
 $('sizeUp').onclick = ()=>stepSize(1);
 $('sizePt').addEventListener('keydown', e=>{ if(e.key==='ArrowUp'||e.key==='ArrowDown'){ e.preventDefault(); stepSize(e.key==='ArrowUp'?1:-1); } });
-bindStyle('align','align'); bindStyle('vside','vside'); bindStyle('uniform','uniform'); bindStyle('compress','compress'); bindStyle('pad','pad', v=>Math.max(0,+v||0));
+bindStyle('align','align'); bindStyle('uniform','uniform'); bindStyle('compress','compress'); bindStyle('pad','pad', v=>Math.max(0,+v||0));
 bindStyle('backFlip','backFlip'); bindStyle('wrap','noWrap', v=>!v); bindStyle('swap','swap');
 bindStyle('circleAll','circleAll');
 // 横書きは裏を逆さに、縦書きは逆さにしない（自動で切りかえ）
