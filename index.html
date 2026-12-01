@@ -218,8 +218,8 @@ dialog textarea{width:100%;height:220px}
       <div class="row" id="customRow">横 <input type="number" id="paperW" step="0.5" min="50" max="330"> × 縦 <input type="number" id="paperH" step="0.5" min="50" max="500"> mm</div>
       <div class="hint" id="paperHint"></div>
       <details id="carrierRow"><summary>紙の中のシートの位置</summary>
-        <div class="hint">シートをそのままプリンタに入れたとき、用紙のどこに来るか。ふつうは「横：中央・縦：上」。</div>
-        <div class="row">横 <select id="paperAlign"><option value="c">中央</option><option value="l">左に寄せる</option><option value="r">右に寄せる</option></select>
+        <div class="hint">シートをそのままプリンタに入れたとき、用紙のどこに来るか。EP-703A は「横：左に寄せる・縦：上」。</div>
+        <div class="row">横 <select id="paperAlign"><option value="l">左に寄せる</option><option value="c">中央</option><option value="r">右に寄せる</option></select>
           <button class="small" id="btnCenter">元に戻す</button></div>
         <div class="row">細かく：左から <input type="number" id="carrierX" step="0.5"> 上から <input type="number" id="carrierY" step="0.5"> mm</div></details>
       <div class="warn" id="paperWarn"></div>
@@ -416,7 +416,8 @@ function paper(){
   const d=dims();
   const fitsHagaki = d.sheetW<=100 && d.sheetH<=148;
   const fitsL = d.sheetW<=89 && d.sheetH<=127;
-  const p = Object.assign({size: isA4Sheet(d)?'sheet':(fitsL?'l':fitsHagaki?'hagaki':'custom'), orient:'p', cw:100, ch:148, align:'c', carrierX:null, carrierY:null}, S.paper[S.presetId]||{});
+  const p = Object.assign({size: isA4Sheet(d)?'sheet':(fitsL?'l':fitsHagaki?'hagaki':'custom'), orient:'p', cw:100, ch:148, align:'l', carrierX:null, carrierY:null}, S.paper[S.presetId]||{});
+  if(!p.alignLeft){ p.align = 'l'; p.alignLeft = true; }  // EP-703A はシートが左に寄る（お客様の確認）
   if(!p.directV2){ p.carrierX = null; p.carrierY = null; p.directV2 = true; }  // はがきに貼る方式の位置は使わない
   if(!PAPERS.some(x=>x.id===p.size)) p.size = fitsHagaki ? 'hagaki' : 'custom';
   p.orient = 'p';
@@ -433,7 +434,7 @@ function paperGeom(){
   const onPaper = p.size!=='sheet' && !isA4Sheet(d);
   let ox=0, oy=0;
   if(onPaper){
-    // シートをそのままプリンタに入れる：縦は上ぞろえ、横は紙ガイドに合わせて中央（左・右も選べる）
+    // シートをそのままプリンタに入れる：縦は上ぞろえ、横は左寄せ（EP-703A は左に寄る）。中央・右も選べる
     ox = p.carrierX!=null ? +p.carrierX : p.align==='l' ? 0 : p.align==='r' ? w-d.sheetW : Math.round((w-d.sheetW)/2*100)/100;
     oy = p.carrierY!=null ? +p.carrierY : 0;
   }
@@ -842,7 +843,7 @@ function renderPrintBox(){
   $('customRow').style.display = pp.size==='custom' ? '' : 'none';
   $('paperW').value = pp.cw; $('paperH').value = pp.ch;
   $('carrierRow').style.display = G.onPaper ? '' : 'none';
-  $('paperAlign').value = pp.align || 'c';
+  $('paperAlign').value = pp.align || 'l';
   if(document.activeElement!==$('carrierX')) $('carrierX').value = G.ox;
   if(document.activeElement!==$('carrierY')) $('carrierY').value = G.oy;
   $('paperHint').innerHTML = a4 ? ''
@@ -1057,7 +1058,7 @@ for(const [id,k] of [['paperW','cw'],['paperH','ch']]){
 for(const k of ['carrierX','carrierY']){
   $(k).addEventListener('input', e=>{ const v = parseFloat(e.target.value); if(!isFinite(v)) return; setPaper({[k]:v}); renderPrintBox(); save(); });
 }
-$('btnCenter').onclick = ()=>{ setPaper({carrierX:null, carrierY:null, align:'c'}); refresh(); };
+$('btnCenter').onclick = ()=>{ setPaper({carrierX:null, carrierY:null, align:'l'}); refresh(); };
 $('paperAlign').addEventListener('change', e=>{ setPaper({align:e.target.value, carrierX:null}); refresh(); });
 
 // 表示
