@@ -217,10 +217,11 @@ dialog textarea{width:100%;height:220px}
       </div>
       <div class="row" id="customRow">横 <input type="number" id="paperW" step="0.5" min="50" max="330"> × 縦 <input type="number" id="paperH" step="0.5" min="50" max="500"> mm</div>
       <div class="hint" id="paperHint"></div>
-      <details id="carrierRow"><summary>シートの貼り方・位置</summary>
-        <div class="hint">テスト印刷に出る点線の枠にシートを貼ってから印刷します。</div>
-        <div class="row">左から <input type="number" id="carrierX" step="0.5"> 上から <input type="number" id="carrierY" step="0.5"> mm
-        <button class="small" id="btnCenter">真ん中</button></div></details>
+      <details id="carrierRow"><summary>紙の中のシートの位置</summary>
+        <div class="hint">シートをそのままプリンタに入れたとき、用紙のどこに来るか。ふつうは「横：中央・縦：上」。</div>
+        <div class="row">横 <select id="paperAlign"><option value="c">中央</option><option value="l">左に寄せる</option><option value="r">右に寄せる</option></select>
+          <button class="small" id="btnCenter">元に戻す</button></div>
+        <div class="row">細かく：左から <input type="number" id="carrierX" step="0.5"> 上から <input type="number" id="carrierY" step="0.5"> mm</div></details>
       <div class="warn" id="paperWarn"></div>
     </div>
     <div class="row">部数 <input type="number" id="copies" min="1" max="99"> 組
@@ -314,7 +315,7 @@ dialog textarea{width:100%;height:220px}
     <li><b>印刷</b>：はじめての品番は「テスト印刷」で普通の紙に枠だけ出し、シートに重ねて確かめる。ずれていたら「ずれを直す」に mm で入れる（一度合わせれば覚えています）。</li>
     <li>印刷画面では、用紙サイズをアプリに出ているものにし、倍率 100%・余白なしにする。</li>
   </ol>
-  <p class="hint">手書き用（タ-20・22・23）はシートが小さいので、はがきに貼って印刷します。テスト印刷に出る点線の枠にシートを貼ってから印刷してください。</p>
+  <p class="hint">手書き用（タ-20・22・23）は、シートをそのままプリンタに入れて印刷します。印刷画面の用紙サイズはアプリの「紙」と同じ（ふつうは L判）にし、余白なしにしてください。</p>
   <p class="hint">入れた文字や設定はこのパソコンに自動で残ります。別に取っておくときは右上の「保存」、また使うときは「開く」。</p>
   <div class="dlgbtns"><button class="primary" data-close>閉じる</button></div>
 </dialog>
@@ -327,7 +328,7 @@ const PRESETS = [
   {id:'ta-pc20', group:'pc', name:'タ-PC20', size:'小 18×25mm', count:'16片', sheetW:100, sheetH:148, cols:4, rows:4, labelW:18, labelH:25, marginL:6.5, marginT:17.9, pitchX:23, pitchY:29.07, fold:'h', textH:7.2, textGap:1.4, src:'draw'},
   {id:'ta-pc21', group:'pc', name:'タ-PC21', size:'中 23×29mm', count:'12片', sheetW:100, sheetH:148, cols:3, rows:4, labelW:23, labelH:29, marginL:10.5, marginT:7, pitchX:28, pitchY:32, fold:'h', textH:8.5, textGap:1.5, src:'draw'},
   {id:'ta-pc23', group:'pc', name:'タ-PC23', size:'特大 42×34mm', count:'6片', sheetW:100, sheetH:148, cols:2, rows:3, labelW:42, labelH:34, marginL:5, marginT:18, pitchX:48, pitchY:39, fold:'h', textH:10, textGap:1.5, src:'draw'},
-  // 手書き用（お客様が実物を測った値）。シートが小さいので、はがきに貼って印刷する
+  // 手書き用（お客様が実物を測った値）。シートをそのままプリンタへ（用紙サイズは L判かはがき）
   {id:'ta-20', group:'hand', name:'タ-20', size:'小 18×25mm', count:'16片', sheetW:80, sheetH:110, cols:4, rows:4, labelW:18, labelH:25, marginL:1, marginT:2, pitchX:20, pitchY:27, fold:'h', textH:7.2, textGap:1.4, src:'measured'},
   {id:'ta-22', group:'hand', name:'タ-22', size:'大 27×34mm', count:'9片', sheetW:88, sheetH:110, cols:3, rows:3, labelW:27, labelH:34, marginL:1, marginT:2, pitchX:29, pitchY:36, fold:'h', textH:10, textGap:1.5, src:'measured'},
   {id:'ta-23', group:'hand', name:'タ-23', size:'特大 42×34mm', count:'6片', sheetW:88, sheetH:110, cols:2, rows:3, labelW:42, labelH:34, marginL:1, marginT:2, pitchX:44, pitchY:36, fold:'h', textH:10, textGap:1.5, src:'measured'},
@@ -414,7 +415,9 @@ function adj(){ return Object.assign({dx:0,dy:0,sx:100,sy:100}, S.adjust[S.prese
 function paper(){
   const d=dims();
   const fitsHagaki = d.sheetW<=100 && d.sheetH<=148;
-  const p = Object.assign({size: isA4Sheet(d)?'sheet':(fitsHagaki?'hagaki':'custom'), orient:'p', cw:100, ch:148, carrierX:null, carrierY:null}, S.paper[S.presetId]||{});
+  const fitsL = d.sheetW<=89 && d.sheetH<=127;
+  const p = Object.assign({size: isA4Sheet(d)?'sheet':(fitsL?'l':fitsHagaki?'hagaki':'custom'), orient:'p', cw:100, ch:148, align:'c', carrierX:null, carrierY:null}, S.paper[S.presetId]||{});
+  if(!p.directV2){ p.carrierX = null; p.carrierY = null; p.directV2 = true; }  // はがきに貼る方式の位置は使わない
   if(!PAPERS.some(x=>x.id===p.size)) p.size = fitsHagaki ? 'hagaki' : 'custom';
   p.orient = 'p';
   if(isA4Sheet(d)){ p.size='sheet'; }
@@ -430,8 +433,9 @@ function paperGeom(){
   const onPaper = p.size!=='sheet' && !isA4Sheet(d);
   let ox=0, oy=0;
   if(onPaper){
-    ox = p.carrierX==null ? Math.round((w-d.sheetW)/2*2)/2 : +p.carrierX;
-    oy = p.carrierY==null ? Math.round((h-d.sheetH)/2*2)/2 : +p.carrierY;
+    // シートをそのままプリンタに入れる：縦は上ぞろえ、横は紙ガイドに合わせて中央（左・右も選べる）
+    ox = p.carrierX!=null ? +p.carrierX : p.align==='l' ? 0 : p.align==='r' ? w-d.sheetW : Math.round((w-d.sheetW)/2*100)/100;
+    oy = p.carrierY!=null ? +p.carrierY : 0;
   }
   return {w, h, ox, oy, onPaper, size:p.size};
 }
@@ -674,7 +678,7 @@ function pageSVG(pi, mode){
   }
   if(mode==='test' && onA4){
     body += `<rect x="0" y="0" width="${d.sheetW}" height="${d.sheetH}" fill="none" stroke="#000" stroke-width="0.25" stroke-dasharray="2 1.2"/>`;
-    if(oy >= 4) body += `<text x="${d.sheetW/2}" y="-1.3" font-size="${oy>=6?3.2:2.2}" text-anchor="middle" font-family="${esc(FONTS.gothic)}">↓ この点線の枠にシートを合わせて貼る ↓</text>`;
+    if(oy >= 4) body += `<text x="${d.sheetW/2}" y="-1.3" font-size="${oy>=6?3.2:2.2}" text-anchor="middle" font-family="${esc(FONTS.gothic)}">点線＝シートの位置</text>`;
     for(const [x,y,sx,sy] of [[0,0,-1,-1],[d.sheetW,0,1,-1],[0,d.sheetH,-1,1],[d.sheetW,d.sheetH,1,1]]){
       body += `<path d="M${x+sx*1} ${y} h${sx*6} M${x} ${y+sy*1} v${sy*6}" stroke="#000" stroke-width="0.3"/>`;
     }
@@ -715,7 +719,7 @@ function pageSVG(pi, mode){
   // 位置と倍率の補正（印刷とテストだけ）
   let content;
   if(mode==='preview'){
-    content = onA4 ? `<rect x="0" y="0" width="${PW}" height="${PH}" fill="#ffffff" stroke="#9aa6b3" stroke-width="0.3"/><text x="${PW/2}" y="${Math.max(3,oy-2)}" font-size="${Math.max(2.5,PW/50)}" text-anchor="middle" fill="#8a96a3" font-family="${esc(FONTS.gothic)}">${esc(G.size==='custom'?'用紙':PAPERS.find(x=>x.id===G.size).name)}（${PW}×${PH}mm）にシートを貼って印刷</text><g transform="translate(${ox} ${oy})">${body}</g>` : body;
+    content = onA4 ? `<rect x="0" y="0" width="${PW}" height="${PH}" fill="#ffffff" stroke="#9aa6b3" stroke-width="0.3"/><text x="${PW/2}" y="${Math.max(3,oy-2)}" font-size="${Math.max(2.5,PW/50)}" text-anchor="middle" fill="#8a96a3" font-family="${esc(FONTS.gothic)}">${esc(G.size==='custom'?'用紙':PAPERS.find(x=>x.id===G.size).name)}（${PW}×${PH}mm）の用紙サイズで、シートをそのまま入れて印刷</text><g transform="translate(${ox} ${oy})">${body}</g>` : body;
   }else{
     const k = `translate(${ox + (+a.dx||0)} ${oy + (+a.dy||0)}) scale(${(+a.sx||100)/100} ${(+a.sy||100)/100})`;
     content = `<g transform="${k}">${body}</g>`;
@@ -750,7 +754,7 @@ function presetThumb(p){
   return s+'</svg>';
 }
 function renderPresets(){
-  const groups = [['pc','パソプリ（はがきサイズ）'],['hand','手書き用（はがきに貼って印刷）'],['custom','自分の品番']];
+  const groups = [['pc','パソプリ（はがきサイズ）'],['hand','手書き用（そのままプリンタへ）'],['custom','自分の品番']];
   let h='';
   for(const [g,label] of groups){
     const list = allPresets().filter(p=>(p.group||'custom')===g);
@@ -838,10 +842,11 @@ function renderPrintBox(){
   $('customRow').style.display = pp.size==='custom' ? '' : 'none';
   $('paperW').value = pp.cw; $('paperH').value = pp.ch;
   $('carrierRow').style.display = G.onPaper ? '' : 'none';
+  $('paperAlign').value = pp.align || 'c';
   if(document.activeElement!==$('carrierX')) $('carrierX').value = G.ox;
   if(document.activeElement!==$('carrierY')) $('carrierY').value = G.oy;
   $('paperHint').innerHTML = a4 ? ''
-    : G.onPaper ? ''
+    : G.onPaper ? `シートをそのままプリンタへ（用紙サイズは「${PAPERS.find(x=>x.id===pp.size)?.name||'指定'}」）`
     : `プリンタの用紙を ${d.sheetW}×${d.sheetH}mm（ユーザー定義サイズ）にします`;
   // 注意：紙からはみ出す・ふちに近い
   const warns = [];
@@ -849,7 +854,6 @@ function renderPrintBox(){
   if(over) warns.push('シートが紙からはみ出します。はがきなど大きい紙にしてください。');
   let minE = 1e9;
   for(let s2=0;s2<per;s2++){ const r = slotRect(s2,d); minE = Math.min(minE, G.ox+r.x, G.oy+r.y, G.w-(G.ox+r.x+r.w), G.h-(G.oy+r.y+r.h)); }
-  if(!over && minE < EDGE + Math.max(0,+S.style.pad||0)) warns.push(`ラベルが紙のふちに近く（${Math.max(0,minE).toFixed(1)}mm）、ふちの字が欠けることがあります。はがきに貼る方法がおすすめです。`);
   $('paperWarn').innerHTML = warns.join('<br>');
   const sizeName = a4 ? sheetPaperName(d) : pp.size==='custom' ? `ユーザー定義 ${G.w}×${G.h}mm` : pp.size==='sheet' ? `ユーザー定義 ${G.w}×${G.h}mm` : `${PAPERS.find(x=>x.id===pp.size).name}${pp.orient==='l'&&!a4?'・横向き':''}`;
   $('phSize').textContent = sizeName;
@@ -1053,7 +1057,8 @@ for(const [id,k] of [['paperW','cw'],['paperH','ch']]){
 for(const k of ['carrierX','carrierY']){
   $(k).addEventListener('input', e=>{ const v = parseFloat(e.target.value); if(!isFinite(v)) return; setPaper({[k]:v}); renderPrintBox(); save(); });
 }
-$('btnCenter').onclick = ()=>{ setPaper({carrierX:null, carrierY:null}); refresh(); };
+$('btnCenter').onclick = ()=>{ setPaper({carrierX:null, carrierY:null, align:'c'}); refresh(); };
+$('paperAlign').addEventListener('change', e=>{ setPaper({align:e.target.value, carrierX:null}); refresh(); });
 
 // 表示
 $('zoomIn').onclick = ()=>{ S.zoom = Math.min(3, S.zoom*1.2); renderPreview(); save(); };
