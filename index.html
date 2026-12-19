@@ -347,13 +347,13 @@ details.sub{margin:4px 0 2px;padding-left:6px;border-left:3px solid var(--accent
 /* ============ 品番（寸法は目安。実物で測って直せる） ============ */
 const PRESETS = [
   // パソプリ（はがきサイズのシート）。お客様の作図（A's図CAD）から
-  {id:'ta-pc20', group:'pc', name:'タ-PC20', size:'小 18×25mm', count:'16片', sheetW:100, sheetH:148, cols:4, rows:4, labelW:18, labelH:25, marginL:6.5, marginT:17.9, pitchX:23, pitchY:29.07, fold:'h', textH:7.2, textGap:1.4, frame:0.5, src:'draw'},
-  {id:'ta-pc21', group:'pc', name:'タ-PC21', size:'中 23×29mm', count:'12片', sheetW:100, sheetH:148, cols:3, rows:4, labelW:23, labelH:29, marginL:10.5, marginT:7, pitchX:28, pitchY:32, fold:'h', textH:8.5, textGap:1.5, frame:0.5, src:'draw'},
-  {id:'ta-pc23', group:'pc', name:'タ-PC23', size:'特大 42×34mm', count:'6片', sheetW:100, sheetH:148, cols:2, rows:3, labelW:42, labelH:34, marginL:5, marginT:18, pitchX:48, pitchY:39, fold:'h', textH:10, textGap:1.5, frame:0.5, src:'draw'},
+  {id:'ta-pc20', group:'pc', name:'タ-PC20', size:'小 18×25mm', count:'16片', sheetW:100, sheetH:148, cols:4, rows:4, labelW:18, labelH:25, marginL:6.5, marginT:17.9, pitchX:23, pitchY:29.07, fold:'h', textH:7.2, textGap:1.4, frame:0.7, src:'draw'},
+  {id:'ta-pc21', group:'pc', name:'タ-PC21', size:'中 23×29mm', count:'12片', sheetW:100, sheetH:148, cols:3, rows:4, labelW:23, labelH:29, marginL:10.5, marginT:7, pitchX:28, pitchY:32, fold:'h', textH:8.5, textGap:1.5, frame:0.7, src:'draw'},
+  {id:'ta-pc23', group:'pc', name:'タ-PC23', size:'特大 42×34mm', count:'6片', sheetW:100, sheetH:148, cols:2, rows:3, labelW:42, labelH:34, marginL:5, marginT:18, pitchX:48, pitchY:39, fold:'h', textH:10, textGap:1.5, frame:0.7, src:'draw'},
   // 手書き用（お客様が実物を測った値）。シートをそのままプリンタへ（用紙サイズは L判かはがき）
-  {id:'ta-20', group:'hand', name:'タ-20', size:'小 18×25mm', count:'16片', sheetW:80, sheetH:110, cols:4, rows:4, labelW:18, labelH:25, marginL:1, marginT:2, pitchX:20, pitchY:27, fold:'h', textH:7.2, textGap:1.4, frame:0.5, src:'measured'},
-  {id:'ta-22', group:'hand', name:'タ-22', size:'大 27×34mm', count:'9片', sheetW:88, sheetH:110, cols:3, rows:3, labelW:27, labelH:34, marginL:1, marginT:2, pitchX:29, pitchY:36, fold:'h', textH:10, textGap:1.5, frame:0.5, src:'measured'},
-  {id:'ta-23', group:'hand', name:'タ-23', size:'特大 42×34mm', count:'6片', sheetW:88, sheetH:110, cols:2, rows:3, labelW:42, labelH:34, marginL:1, marginT:2, pitchX:44, pitchY:36, fold:'h', textH:10, textGap:1.5, frame:0.5, src:'measured'},
+  {id:'ta-20', group:'hand', name:'タ-20', size:'小 18×25mm', count:'16片', sheetW:80, sheetH:110, cols:4, rows:4, labelW:18, labelH:25, marginL:1, marginT:2, pitchX:20, pitchY:27, fold:'h', textH:7.2, textGap:1.4, frame:0.7, src:'measured'},
+  {id:'ta-22', group:'hand', name:'タ-22', size:'大 27×34mm', count:'9片', sheetW:88, sheetH:110, cols:3, rows:3, labelW:27, labelH:34, marginL:1, marginT:2, pitchX:29, pitchY:36, fold:'h', textH:10, textGap:1.5, frame:0.7, src:'measured'},
+  {id:'ta-23', group:'hand', name:'タ-23', size:'特大 42×34mm', count:'6片', sheetW:88, sheetH:110, cols:2, rows:3, labelW:42, labelH:34, marginL:1, marginT:2, pitchX:44, pitchY:36, fold:'h', textH:10, textGap:1.5, frame:0.7, src:'measured'},
 ];
 const DIM_KEYS = ['sheetW','sheetH','cols','rows','labelW','labelH','marginL','marginT','pitchX','pitchY','fold','textH','textGap','frame','side'];
 const FONTS = {
