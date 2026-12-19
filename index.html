@@ -257,35 +257,12 @@ details.sub{margin:4px 0 2px;padding-left:6px;border-left:3px solid var(--accent
     <div class="hint" id="printHint"></div>
     <details id="printerHelp">
       <summary>プリンタの設定（EP-703A）</summary>
-      <ol class="hint" style="padding-left:20px;margin:6px 0">
-        <li>プリンターで「EPSON EP-703A」をえらぶ</li>
-        <li>用紙サイズを <b id="phSize"></b> にする（一覧にない大きさは「ユーザー定義サイズ」で同じ mm を登録）</li>
-        <li>倍率 100%（実際のサイズ）・余白なし・ヘッダーとフッターのチェックを外す</li>
-        <li>フチなし印刷と拡大／縮小は使わない（位置がずれます）</li>
-        <li>はがきなど小さい紙は、用紙ガイドを紙にぴったり合わせる</li>
-      </ol>
-      <details class="sub">
-        <summary>毎回の用紙サイズ選びをなくす（Windows の設定・最初に1回だけ）</summary>
-        <div class="hint" style="margin:4px 0">同じ EP-703A を名前を変えて2つ追加し、それぞれ最初から用紙サイズが決まったプリンタにします。印刷画面ではプリンタを選ぶだけで用紙サイズも合います。</div>
-        <div class="hint"><b>1. もう1つ追加する</b></div>
-        <ol class="hint" style="padding-left:20px;margin:2px 0 6px">
-          <li>スタート →「設定」→「Bluetooth とデバイス」→「プリンターとスキャナー」</li>
-          <li>「デバイスの追加」を押し、少し待って「手動で追加」（「必要なプリンターが一覧にない場合」）を押す</li>
-          <li>「ローカル プリンターまたはネットワーク プリンターを手動設定で追加する」→ 次へ</li>
-          <li>「既存のポートを使用」で、いまの EP-703A と同じポート（USB001 など）をえらぶ → 次へ</li>
-          <li>メーカー「EPSON」・プリンター「EP-703A」をえらび、「現在インストールされているドライバーを使う」→ 次へ</li>
-          <li>プリンター名を「<b>EP-703A L判</b>」にして完了（共有はしない）</li>
-          <li>同じやり方で、もう1つ「<b>EP-703A はがき</b>」も追加する</li>
-        </ol>
-        <div class="hint"><b>2. 用紙サイズを決めておく</b></div>
-        <ol class="hint" style="padding-left:20px;margin:2px 0 6px">
-          <li>「プリンターとスキャナー」で「EP-703A L判」を押し、「印刷設定」を開く</li>
-          <li>用紙サイズを「L判」にして OK（フチなしは使わない）</li>
-          <li>「EP-703A はがき」も同じように、用紙サイズを「はがき」にして OK</li>
-        </ol>
-        <div class="hint"><b>3. 使うとき</b>：印刷画面のプリンターで、手書き用（タ-20・22・23）は「EP-703A L判」、パソプリ（タ-PC20・21・23）は「EP-703A はがき」をえらぶ。</div>
-        <div class="hint">※ Windows の画面の名前は、版によって少しちがうことがあります。</div>
-      </details>
+      <ul class="hint" style="padding-left:18px;margin:6px 0">
+        <li>用紙サイズ：<b id="phSize"></b>（手書き用もパソプリも はがき）</li>
+        <li>倍率 100%・余白なし</li>
+        <li>フチなし印刷は使わない</li>
+      </ul>
+      <div class="hint">Chrome は前に選んだ設定をたいてい覚えているので、2回目からはそのまま印刷できることが多いです。</div>
     </details>
   </section>
 
@@ -483,8 +460,9 @@ function paper(){
   const d=dims();
   const fitsHagaki = d.sheetW<=100 && d.sheetH<=148;
   const fitsL = d.sheetW<=89 && d.sheetH<=127;
-  const p = Object.assign({size: isA4Sheet(d)?'sheet':(fitsL?'l':fitsHagaki?'hagaki':'custom'), orient:'p', cw:100, ch:148, align:'l', carrierX:null, carrierY:null}, S.paper[S.presetId]||{});
+  const p = Object.assign({size: isA4Sheet(d)?'sheet':(fitsHagaki?'hagaki':'custom'), orient:'p', cw:100, ch:148, align:'l', carrierX:null, carrierY:null}, S.paper[S.presetId]||{});
   if(!p.alignLeft){ p.align = 'l'; p.alignLeft = true; }  // EP-703A はシートが左に寄る（お客様の確認）
+  if(!p.allHagaki){ if(p.size==='l' && fitsHagaki) p.size = 'hagaki'; p.allHagaki = true; }  // 用紙サイズは全部はがきにそろえる
   if(!p.directV2){ p.carrierX = null; p.carrierY = null; p.directV2 = true; }  // はがきに貼る方式の位置は使わない
   if(!PAPERS.some(x=>x.id===p.size)) p.size = fitsHagaki ? 'hagaki' : 'custom';
   p.orient = 'p';
