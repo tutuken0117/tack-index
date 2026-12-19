@@ -248,6 +248,13 @@ details.sub{margin:4px 0 2px;padding-left:6px;border-left:3px solid var(--accent
       <div class="row">倍率 横 <input type="number" id="sx" step="0.1"> %　縦 <input type="number" id="sy" step="0.1"> % <span class="hint">ふつう 100</span></div>
       <div class="hint">だんだんずれるときだけ倍率を直します。テスト印刷の 100mm（はがきは 50mm）の線が 99.5mm なら 100÷99.5×100＝100.5%。</div>
     </details>
+    </details>
+    <div class="row printrow">
+      <button id="btnTest" title="普通の紙に、ラベルの形・枠・文字を印刷して、実物と重ねて確かめる">テスト印刷</button>
+      <button id="btnPrint" class="primary big">印刷する</button>
+    </div>
+    <div class="tip" id="paperTip"></div>
+    <div class="hint" id="printHint"></div>
     <details id="printerHelp">
       <summary>プリンタの設定（EP-703A）</summary>
       <ol class="hint" style="padding-left:20px;margin:6px 0">
@@ -280,13 +287,6 @@ details.sub{margin:4px 0 2px;padding-left:6px;border-left:3px solid var(--accent
         <div class="hint">※ Windows の画面の名前は、版によって少しちがうことがあります。</div>
       </details>
     </details>
-    </details>
-    <div class="row printrow">
-      <button id="btnTest" title="普通の紙に、ラベルの形・枠・文字を印刷して、実物と重ねて確かめる">テスト印刷</button>
-      <button id="btnPrint" class="primary big">印刷する</button>
-    </div>
-    <div class="tip" id="paperTip"></div>
-    <div class="hint" id="printHint"></div>
   </section>
 
 </div>
