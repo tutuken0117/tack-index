@@ -376,7 +376,7 @@ const STORE = 'tackindex.v1';
 
 /* ============ 状態 ============ */
 const DEFAULT_STATE = () => ({
-  fontReset:true, padV2:true, padV3:true, padV4:true, flipV2:true,
+  fontReset:true, padV2:true, padV3:true, padV4:true, padV5:true, flipV2:true,
   presetId:'ta-pc21',
   dimsEdits:{},      // 品番ごとに直した寸法
   adjust:{},         // 品番ごとのずれ補正 {dx,dy,sx,sy}
@@ -407,6 +407,7 @@ function merge(d,s){
   if(!s.padV2){ o.style.pad = 1; o.padV2 = true; }
   if(!s.padV3){ if(+o.style.pad===1) o.style.pad = 0.7; o.padV3 = true; }
   if(!s.padV4){ if(+o.style.pad===0.7) o.style.pad = 0.3; o.padV4 = true; }  // 枠とのすき間は 0.3mm（本人がサンプルを見て決めた）
+  if(!s.padV5){ o.style.pad = 0.3; o.padV5 = true; }  // 前に別の値にしていても、一度 0.3mm にそろえる
   if(!Array.isArray(s.used)){ o.used = []; for(let i=0;i<(s.start|0);i++) o.used.push(i); }
   if(s.partial===false) o.used = [];
   delete o.partial;
