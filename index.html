@@ -311,10 +311,7 @@ details.sub{margin:4px 0 2px;padding-left:6px;border-left:3px solid var(--accent
     </select>
     桁をそろえる <select id="seqPad"><option value="0">しない</option><option value="2">01</option><option value="3">001</option></select>
   </div>
-  <div class="row">
-    <label class="chk"><input type="radio" name="seqMode" value="append">うしろに足す</label>
-    <label class="chk"><input type="radio" name="seqMode" value="replace" checked>今の文字と入れかえる</label>
-  </div>
+  
   <div class="hint" id="seqPreview"></div>
   <div class="dlgbtns"><button data-close>やめる</button><button class="primary" id="seqOk">作る</button></div>
 </dialog>
@@ -1210,8 +1207,7 @@ $('seqOk').onclick = ()=>{
   const items = seqItems().map(s=>({front:s, back:''}));
   S.style.circleAll = circ;
   if(!items.length) return;
-  const mode = document.querySelector('input[name=seqMode]:checked').value;
-  S.labels = mode==='replace' ? items : S.labels.filter(l=>(l.front||l.back)).concat(items);
+  S.labels = items;  // 連番は今の文字と入れかえる
   $('dlgSeq').close(); renderAll(); toast(`${items.length} 枚作りました`);
 };
 
