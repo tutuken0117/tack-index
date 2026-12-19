@@ -312,8 +312,8 @@ details.sub{margin:4px 0 2px;padding-left:6px;border-left:3px solid var(--accent
     桁をそろえる <select id="seqPad"><option value="0">しない</option><option value="2">01</option><option value="3">001</option></select>
   </div>
   <div class="row">
-    <label class="chk"><input type="radio" name="seqMode" value="append" checked>うしろに足す</label>
-    <label class="chk"><input type="radio" name="seqMode" value="replace">今の文字と入れかえる</label>
+    <label class="chk"><input type="radio" name="seqMode" value="append">うしろに足す</label>
+    <label class="chk"><input type="radio" name="seqMode" value="replace" checked>今の文字と入れかえる</label>
   </div>
   <div class="hint" id="seqPreview"></div>
   <div class="dlgbtns"><button data-close>やめる</button><button class="primary" id="seqOk">作る</button></div>
@@ -462,7 +462,7 @@ function paper(){
   const fitsL = d.sheetW<=89 && d.sheetH<=127;
   const p = Object.assign({size: isA4Sheet(d)?'sheet':(fitsHagaki?'hagaki':'custom'), orient:'p', cw:100, ch:148, align:'l', carrierX:null, carrierY:null}, S.paper[S.presetId]||{});
   if(!p.alignLeft){ p.align = 'l'; p.alignLeft = true; }  // EP-703A はシートが左に寄る（お客様の確認）
-  if(!p.allHagaki){ if(p.size==='l' && fitsHagaki) p.size = 'hagaki'; p.allHagaki = true; }  // 用紙サイズは全部はがきにそろえる
+  if(!p.allHagaki2){ if((p.size==='l' || p.size==='sheet') && fitsHagaki) p.size = 'hagaki'; p.allHagaki2 = true; }  // 用紙サイズは全部はがきにそろえる
   if(!p.directV2){ p.carrierX = null; p.carrierY = null; p.directV2 = true; }  // はがきに貼る方式の位置は使わない
   if(!PAPERS.some(x=>x.id===p.size)) p.size = fitsHagaki ? 'hagaki' : 'custom';
   p.orient = 'p';
