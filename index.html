@@ -1258,7 +1258,12 @@ try{ if(!localStorage.getItem(STORE+'.seen')){ localStorage.setItem(STORE+'.seen
 if(document.fonts && document.fonts.ready) document.fonts.ready.then(()=>renderPreview());
 
 // オフライン用（https で開いたとき）
-if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator && location.protocol==='https:'){
+  // 新しい版が届いたら、すぐ切りかえて1回だけ読み込み直す
+  const hadCtrl = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', ()=>{ if(hadCtrl && !reloaded){ reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+}
 </script>
 </body>
 </html>
