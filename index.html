@@ -258,11 +258,10 @@ details.sub{margin:4px 0 2px;padding-left:6px;border-left:3px solid var(--accent
     <details id="printerHelp">
       <summary>プリンタの設定（EP-703A）</summary>
       <ul class="hint" style="padding-left:18px;margin:6px 0">
-        <li>用紙サイズ：<b id="phSize"></b>（手書き用もパソプリも はがき）</li>
-        <li>倍率 100%・余白なし</li>
+        <li>Chrome の印刷画面：用紙サイズ <b id="phSize"></b>・倍率 100%・余白なし</li>
+        <li><b>プリンタの詳細設定</b>でも用紙サイズを <b>はがき</b> に（Chrome の画面だけでは伝わらないことがあります）</li>
         <li>フチなし印刷は使わない</li>
       </ul>
-      <div class="hint">Chrome は前に選んだ設定をたいてい覚えているので、2回目からはそのまま印刷できることが多いです。</div>
     </details>
   </section>
 
@@ -317,13 +316,14 @@ details.sub{margin:4px 0 2px;padding-left:6px;border-left:3px solid var(--accent
 </dialog>
 
 <dialog id="dlgPrint">
-  <h3>印刷画面で、次の3つを選んでください</h3>
+  <h3>印刷の前に、次を確かめてください</h3>
   <ol style="line-height:2;padding-left:22px;margin:0;font-size:16px">
     <li>用紙サイズ：<b id="ptSize"></b></li>
     <li>倍率：<b>100%（実際のサイズ）</b></li>
     <li>余白：<b>なし</b></li>
+    <li><b>プリンタの詳細設定</b>（「システム ダイアログを使用して印刷」→ EP-703A の詳細設定）でも、用紙サイズを <b id="ptSize2"></b> にする</li>
   </ol>
-  <p class="hint">このアプリで選んだ用紙サイズは、文字の位置を決めるためのものです。プリンタの用紙サイズは、印刷画面で選ぶ必要があります（「その他の設定」を開くと出てきます）。</p>
+  <p class="hint">Chrome の画面で用紙サイズを選ぶだけでは、プリンタに伝わらないことがあります（字がシートに出ないときは、4 がちがっています）。</p>
   <div class="dlgbtns"><label class="chk" style="margin-right:auto"><input type="checkbox" id="ptNoShow">次から出さない</label><button data-close>やめる</button><button class="primary" id="ptGo">印刷画面を開く</button></div>
 </dialog>
 
@@ -347,13 +347,13 @@ details.sub{margin:4px 0 2px;padding-left:6px;border-left:3px solid var(--accent
 /* ============ 品番（寸法は目安。実物で測って直せる） ============ */
 const PRESETS = [
   // パソプリ（はがきサイズのシート）。お客様の作図（A's図CAD）から
-  {id:'ta-pc20', group:'pc', name:'タ-PC20', size:'小 18×25mm', count:'16片', sheetW:100, sheetH:148, cols:4, rows:4, labelW:18, labelH:25, marginL:6.5, marginT:17.9, pitchX:23, pitchY:29.07, fold:'h', textH:7.2, textGap:1.4, src:'draw'},
-  {id:'ta-pc21', group:'pc', name:'タ-PC21', size:'中 23×29mm', count:'12片', sheetW:100, sheetH:148, cols:3, rows:4, labelW:23, labelH:29, marginL:10.5, marginT:7, pitchX:28, pitchY:32, fold:'h', textH:8.5, textGap:1.5, src:'draw'},
-  {id:'ta-pc23', group:'pc', name:'タ-PC23', size:'特大 42×34mm', count:'6片', sheetW:100, sheetH:148, cols:2, rows:3, labelW:42, labelH:34, marginL:5, marginT:18, pitchX:48, pitchY:39, fold:'h', textH:10, textGap:1.5, src:'draw'},
+  {id:'ta-pc20', group:'pc', name:'タ-PC20', size:'小 18×25mm', count:'16片', sheetW:100, sheetH:148, cols:4, rows:4, labelW:18, labelH:25, marginL:6.5, marginT:17.9, pitchX:23, pitchY:29.07, fold:'h', textH:0, textGap:1, side:1, frame:0.5, src:'draw'},
+  {id:'ta-pc21', group:'pc', name:'タ-PC21', size:'中 23×29mm', count:'12片', sheetW:100, sheetH:148, cols:3, rows:4, labelW:23, labelH:29, marginL:10.5, marginT:7, pitchX:28, pitchY:32, fold:'h', textH:0, textGap:1, side:1, frame:0.5, src:'draw'},
+  {id:'ta-pc23', group:'pc', name:'タ-PC23', size:'特大 42×34mm', count:'6片', sheetW:100, sheetH:148, cols:2, rows:3, labelW:42, labelH:34, marginL:5, marginT:18, pitchX:48, pitchY:39, fold:'h', textH:0, textGap:1, side:1, frame:0.5, src:'draw'},
   // 手書き用（お客様が実物を測った値）。シートをそのままプリンタへ（用紙サイズは L判かはがき）
-  {id:'ta-20', group:'hand', name:'タ-20', size:'小 18×25mm', count:'16片', sheetW:80, sheetH:110, cols:4, rows:4, labelW:18, labelH:25, marginL:1, marginT:2, pitchX:20, pitchY:27, fold:'h', textH:7.2, textGap:1.4, src:'measured'},
-  {id:'ta-22', group:'hand', name:'タ-22', size:'大 27×34mm', count:'9片', sheetW:88, sheetH:110, cols:3, rows:3, labelW:27, labelH:34, marginL:1, marginT:2, pitchX:29, pitchY:36, fold:'h', textH:10, textGap:1.5, src:'measured'},
-  {id:'ta-23', group:'hand', name:'タ-23', size:'特大 42×34mm', count:'6片', sheetW:88, sheetH:110, cols:2, rows:3, labelW:42, labelH:34, marginL:1, marginT:2, pitchX:44, pitchY:36, fold:'h', textH:10, textGap:1.5, src:'measured'},
+  {id:'ta-20', group:'hand', name:'タ-20', size:'小 18×25mm', count:'16片', sheetW:80, sheetH:110, cols:4, rows:4, labelW:18, labelH:25, marginL:1, marginT:2, pitchX:20, pitchY:27, fold:'h', textH:0, textGap:1, side:1, frame:0.5, src:'measured'},
+  {id:'ta-22', group:'hand', name:'タ-22', size:'大 27×34mm', count:'9片', sheetW:88, sheetH:110, cols:3, rows:3, labelW:27, labelH:34, marginL:1, marginT:2, pitchX:29, pitchY:36, fold:'h', textH:0, textGap:1, side:1, frame:0.5, src:'measured'},
+  {id:'ta-23', group:'hand', name:'タ-23', size:'特大 42×34mm', count:'6片', sheetW:88, sheetH:110, cols:2, rows:3, labelW:42, labelH:34, marginL:1, marginT:2, pitchX:44, pitchY:36, fold:'h', textH:0, textGap:1, side:1, frame:0.5, src:'measured'},
 ];
 const DIM_KEYS = ['sheetW','sheetH','cols','rows','labelW','labelH','marginL','marginT','pitchX','pitchY','fold','textH','textGap','frame','side'];
 const FONTS = {
@@ -1143,9 +1143,9 @@ $('zoomOut').onclick = ()=>{ S.zoom = Math.max(0.3, S.zoom/1.2); renderPreview()
 let curSizeName = '';
 /* 印刷の前に、印刷画面で選ぶものを知らせる */
 function confirmPrint(mode){
-  let skip = false; try{ skip = localStorage.getItem(STORE+'.noPrintTip')==='1'; }catch(e){}
+  let skip = false; try{ skip = localStorage.getItem(STORE+'.noPrintTip2')==='1'; }catch(e){}
   if(skip){ doPrint(mode); return; }
-  $('ptSize').textContent = curSizeName;
+  $('ptSize').textContent = curSizeName; $('ptSize2').textContent = curSizeName;
   $('ptNoShow').checked = false;
   $('dlgPrint').dataset.mode = mode;
   $('dlgPrint').showModal();
@@ -1164,7 +1164,7 @@ window.addEventListener('afterprint', ()=>{ $('printArea').innerHTML=''; });
 $('btnTest').onclick = ()=>confirmPrint('test');
 $('btnPrint').onclick = ()=>confirmPrint('print');
 $('ptGo').onclick = ()=>{
-  try{ if($('ptNoShow').checked) localStorage.setItem(STORE+'.noPrintTip','1'); }catch(e){}
+  try{ if($('ptNoShow').checked) localStorage.setItem(STORE+'.noPrintTip2','1'); }catch(e){}
   $('dlgPrint').close(); doPrint($('dlgPrint').dataset.mode);
 };
 
